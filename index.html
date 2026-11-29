@@ -922,6 +922,20 @@ function renderCash(v){
   if(open) v.append(Object.assign(el("div","small","Còn "+money(open)+" ở các bàn chưa tính tiền."),{style:"margin-top:8px"}));
 
   const cards=el("div","cards"); cards.style.marginTop="16px";
+  if(can("settings")){ const c=el("section","card"); c.style.gridColumn="1 / -1"; c.append(el("h2",null,"Thêm phiếu chi bổ sung"));
+    c.append(el("div","small","Nhập khoản chi quên ghi (ví dụ tiền đá cả tháng) vào đúng ngày để báo cáo chính xác."));
+    const dd=inp("xDay",null,bizKey()); dd.type="date"; const am=inp("xAmt","Số tiền (đ)","","numeric");
+    const cat=el("select"); cat.id="xCat"; EXP_CATS.forEach(x=>cat.append(new Option(x,x))); const nt=inp("xNote","Ghi chú (vd: Tiền đá 1/11–28/11)","");
+    const cl=el("label","chk"), cb=el("input"); cb.type="checkbox"; cb.id="xCash"; cl.append(cb, el("span",null,"Trừ vào tiền két của ca đang mở (chỉ khi chi từ két hôm nay)"));
+    const err=el("div","err"); const sv=btn("Lưu phiếu chi","primary",async()=>{
+      const amount=num(am.value), day=dd.value; err.textContent="";
+      if(!day){ err.textContent="Chọn ngày chi."; return; } if(!(amount>0)){ err.textContent="Nhập số tiền lớn hơn 0."; return; }
+      if(cb.checked && day!==bizKey()){ err.textContent="Chỉ trừ két được khi ngày chi là hôm nay."; return; }
+      if(!confirm("Lưu phiếu chi "+money(amount)+" ngày "+day.split("-").reverse().join("/")+" ("+cat.value+")?")) return;
+      const sh2=cb.checked?currentShift():null; sv.disabled=true;
+      await quiet(put("expenses",uid(),{amount,cat:cat.value,note:nt.value.trim()||"Phiếu chi bổ sung",by:me.name,at:new Date(day+"T12:00:00").getTime(),day,shiftId:sh2?sh2.id:null,extra:true}));
+      toast("Đã lưu phiếu chi "+money(amount)); sv.disabled=false; loadReport(); });
+    const g=el("div","row"); g.append(field("Ngày chi",dd), field("Số tiền",am), field("Loại",cat)); c.append(g, field("Ghi chú",nt), cl, err, sv); cards.append(c); }
   // shift card
   const sc=el("section","card"); sc.append(el("h2",null,"Ca làm việc"));
   const sh=currentShift();
