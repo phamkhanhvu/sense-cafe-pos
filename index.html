@@ -1357,7 +1357,11 @@ function openOrder(t){
     const cats=[...new Set(menuList().map(m=>m.cat||"Khác"))]; if(!cats.includes(pickCat)) pickCat=cats[0]||null;
     const chips=el("div","chips");
     cats.forEach(c=>{ const b=btn(c,"chip",()=>{ pickCat=c; chips.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===c))); renderPick(); }); b.setAttribute("aria-pressed",String(c===pickCat)); chips.append(b); });
-    sh.append(chips, Object.assign(el("div","optpanel"),{id:"oOpt",hidden:true}));
+    const nb=el("div","stack"); nb.style.gap="6px"; nb.style.margin="8px 0";
+    const noteIn=inp("oNote","Ghi chú cho món sắp thêm (vd: ít đường, không đá, mang đi)",""); noteIn.style.fontSize="16px";
+    const qn=el("div","chips"); ["Ít đường","Không đường","Ít đá","Không đá","Mang đi"].forEach(w=>qn.append(btn(w,"chip",()=>{ noteIn.value=(noteIn.value?noteIn.value+", ":"")+w.toLowerCase(); })));
+    nb.append(el("div","label","Ghi chú món"), noteIn, qn); 
+    sh.append(chips, nb, Object.assign(el("div","optpanel"),{id:"oOpt",hidden:true}));
     if(!cats.length) sh.append(el("div","small","Menu đang trống. Quản lý thêm món ở màn hình Menu."));
     sh.append(Object.assign(el("div","pick"),{id:"oPick"}), Object.assign(el("div","cart"),{id:"oCart"}));
   }
@@ -1784,7 +1788,8 @@ function renderPick(){
 }
 function addToCart(m, opts){
   const c=carts[sheetTable] ||= []; const price=m.price+opts.reduce((s,o)=>s+(o.price||0),0); const key=m.id+"|"+optLabel(opts);
-  const ex=c.find(x=>x.key===key && !x.note); if(ex) ex.qty++; else c.push({key,menuId:m.id,name:m.name,cat:m.cat,price,station:m.station,qty:1,opts,note:""});
+  const ni=$("#oNote"), note=(ni?ni.value.trim():""); if(ni) ni.value="";
+  const ex=!note&&c.find(x=>x.key===key && !x.note); if(ex) ex.qty++; else c.push({key,menuId:m.id,name:m.name,cat:m.cat,price,station:m.station,qty:1,opts,note});
   renderCart();
 }
 function openOptPanel(m){
