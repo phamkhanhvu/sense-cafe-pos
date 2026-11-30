@@ -989,7 +989,13 @@ function renderCash(v){
     if(!num(ea.value)){ eerr.textContent="Nhập số tiền chi."; return; } if(!en.value.trim()){ eerr.textContent="Ghi nội dung chi."; return; }
     resetForm(); const s2=currentShift(); await quiet(put("expenses",uid(),{amount:num(ea.value),cat:ecat.value,note:en.value.trim(),by:me.name,at:Date.now(),day:bizKey(),shiftId:s2?s2.id:null})); toast("Đã lưu phiếu chi");
   }));
-  if(exps.length){ const l=el("div","stack"); l.style.gap="4px"; exps.forEach(e=>{ const r=el("div","ln"); r.append(el("span",null,hm(e.at)+" · "+(e.cat?e.cat+" · ":"")+e.note+" · "+e.by), el("span","money","−"+money(e.amount))); l.append(r); }); ec.append(l); }
+  if(exps.length){ const l=el("div","stack"); l.style.gap="4px"; exps.forEach(e=>{ const r=el("div","ln"); r.append(el("span",null,hm(e.at)+" · "+(e.cat?e.cat+" · ":"")+e.note+" · "+e.by), el("span","money","−"+money(e.amount)));
+      if(can("settings")){ const eb=btn("Sửa","ghost",async()=>{ const v=prompt("Số tiền đúng cho phiếu chi \""+(e.note||e.cat||"")+"\" (đang "+money(e.amount)+"):",String(e.amount)); if(v===null) return; const na=num(v); if(!(na>0)||na===e.amount) return;
+          if(!confirm("Sửa phiếu chi từ "+money(e.amount)+" thành "+money(na)+"?")) return;
+          const d=na-e.amount; await quiet(put("expenses",e.id,{...e,amount:na,edited:{from:e.amount,by:me.name,at:Date.now()}}));
+          const sh=e.shiftId&&S.shifts[e.shiftId]; if(sh&&sh.closedAt) await quiet(put("shifts",sh.id,{...sh,expenseTotal:(sh.expenseTotal||0)+d,expectedCash:(sh.expectedCash||0)-d}));
+          toast("Đã sửa phiếu chi thành "+money(na)); }); eb.style.padding="2px 8px"; r.append(eb); }
+      l.append(r); }); ec.append(l); }
   cards.append(ec);
   v.append(cards);
   // đối chiếu in hoá đơn
