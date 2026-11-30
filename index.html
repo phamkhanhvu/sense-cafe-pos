@@ -1234,7 +1234,8 @@ function renderSettings(v){
   if(can("settings")){ const c=el("section","card"); c.append(el("h2",null,"Nhân sự band nhạc"), el("div","small","Danh sách người diễn hiện trong lịch band. Sửa tên, vai trò, công mặc định hoặc thêm người mới. Đổi tên sẽ cập nhật cả các đêm đã xếp lịch."));
     const arts=Object.values(S.artists).sort((x,y)=>(ART_ROLES.findIndex(z=>z[0]===x.role)-ART_ROLES.findIndex(z=>z[0]===y.role))||x.name.localeCompare(y.name,"vi"));
     if(!arts.length) c.append(el("div","empty","Chưa có nhân sự band."));
-    arts.forEach(x=>{ const r=el("div","mrow"), nm=el("div","nm"); nm.append(el("strong",null,x.name), el("div","small",((ART_ROLES.find(z=>z[0]===x.role)||[0,""])[1])+" · công "+money(x.rate||0)+"/đêm")); r.append(nm, btn("Sửa","ghost",()=>openArtistEdit(x))); c.append(r); });
+    arts.forEach(x=>{ const r=el("div","mrow"), nm=el("div","nm"); nm.append(el("strong",null,x.name), el("div","small",((ART_ROLES.find(z=>z[0]===x.role)||[0,""])[1])+" · công "+money(x.rate||0)+"/đêm")); r.append(nm, btn("Sửa","ghost",()=>openArtistEdit(x)), btn("+ Vị trí","ghost",()=>openArtistEdit(null,x.name))); c.append(r); });
+    c.append(el("div","small","Người làm hai vị trí (ví dụ voice và guitar) có hai dòng cùng tên. Bấm \"+ Vị trí\" để thêm dòng thứ hai, mỗi dòng có công riêng."));
     c.append(btn("Thêm nhân sự band","primary",()=>openArtistEdit(null))); cards.append(c); }
   // bank
   { const c=el("section","card"); c.append(el("h2",null,"Chuyển khoản VietQR"), el("div","small","Mã QR tự điền số tiền và nội dung (số bàn, số hoá đơn). Khách quét bằng app ngân hàng bất kỳ."));
@@ -2061,14 +2062,14 @@ function openSongSheet(tid){
   sh.append(row); $("#scrim").hidden=false; sg.focus();
 }
 const ART_ROLES=[["voice","Hát (voice)"],["guitar","Guitar"],["cajon","Cajon"],["khac","Khác"]];
-function openArtistEdit(x){
+function openArtistEdit(x,preset){
   sheetKind="artist"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
   sh.append(Object.assign(el("h3",null,x?"Sửa nghệ sĩ":"Thêm nghệ sĩ"),{id:"sheetTitle"}));
-  const nm=inp("arName","Tên nghệ sĩ",x?.name), rt=inp("arRate","0",x?.rate||"","numeric"), rl=el("select"); rl.id="arRole"; ART_ROLES.forEach(([k,l])=>rl.append(new Option(l,k))); rl.value=x?.role||"voice";
+  const nm=inp("arName","Tên nghệ sĩ",x?.name||preset||""), rt=inp("arRate","0",x?.rate||"","numeric"), rl=el("select"); rl.id="arRole"; ART_ROLES.forEach(([k,l])=>rl.append(new Option(l,k))); rl.value=x?.role||"voice";
   const err=el("div","err"); sh.append(field("Tên",nm), field("Vai trò",rl), field("Công mặc định / đêm (đ)",rt), err);
   const row=el("div","row"); row.append(btn("Lưu","primary",async()=>{ const n=nm.value.trim(); if(!n){ err.textContent="Nhập tên."; return; }
-    const dup=Object.values(S.artists).some(z=>z.id!==x?.id && z.name.trim().toLowerCase()===n.toLowerCase()); if(dup){ err.textContent="Tên này đã có trong danh sách."; return; }
-    const old=x?.name; await quiet(put("artists", x?x.id:uid(), {name:n,role:rl.value,rate:num(rt.value)})); closeSheet();
+    const dup=Object.values(S.artists).some(z=>z.id!==x?.id && z.name.trim().toLowerCase()===n.toLowerCase() && z.role===rl.value); if(dup){ err.textContent="Người này đã có vị trí đó. Chọn vị trí khác nếu muốn thêm dòng thứ hai."; return; }
+    const old=x?.name; await quiet(put("artists", x?x.id:uid(), {name:n,role:rl.value,rate:num(rt.value)})); if(old && old!==n){ for(const z of Object.values(S.artists)) if(z.id!==x.id && z.name===old) await quiet(put("artists",z.id,{...z,name:n})); } closeSheet();
     if(old && old!==n){ try{ const rs=await fetchRange("bandrota","ts",0,Date.now()+400*864e5); for(const r of rs){ let ch=false; const roles={}; Object.entries(r.roles||{}).forEach(([k,a])=>{ roles[k]=a.map(m=>{ if(m===old){ ch=true; return n; } return m; }); }); const paid={...(r.paid||{})}; if(old in paid){ paid[n]=paid[old]; delete paid[old]; ch=true; }
         if(ch){ const {id,...base}=r; await quiet(put("bandrota",r.day||id,{...base,roles,paid})); } } BR.data=null; BR.key=""; }catch(e){} }
     toast("Đã lưu nghệ sĩ"); }), btn("Huỷ","ghost",closeSheet));
