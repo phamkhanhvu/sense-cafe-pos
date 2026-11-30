@@ -1230,6 +1230,12 @@ function renderSettings(v){
     f.append(field("Tên quán",I.name), field("Địa chỉ",I.address), field("Điện thoại",I.phone), field("Wi-Fi in trên hoá đơn",I.wifi), field("Lời chào cuối hoá đơn",I.footer));
     c.append(f, btn("Lưu thông tin","primary",()=>{ putCafe(Object.fromEntries(Object.entries(I).map(([k,x])=>[k,x.value.trim()]))); toast("Đã lưu thông tin quán"); }));
     cards.append(c); }
+  // band roster
+  if(can("settings")){ const c=el("section","card"); c.append(el("h2",null,"Nhân sự band nhạc"), el("div","small","Danh sách người diễn hiện trong lịch band. Sửa tên, vai trò, công mặc định hoặc thêm người mới. Đổi tên sẽ cập nhật cả các đêm đã xếp lịch."));
+    const arts=Object.values(S.artists).sort((x,y)=>(ART_ROLES.findIndex(z=>z[0]===x.role)-ART_ROLES.findIndex(z=>z[0]===y.role))||x.name.localeCompare(y.name,"vi"));
+    if(!arts.length) c.append(el("div","empty","Chưa có nhân sự band."));
+    arts.forEach(x=>{ const r=el("div","mrow"), nm=el("div","nm"); nm.append(el("strong",null,x.name), el("div","small",((ART_ROLES.find(z=>z[0]===x.role)||[0,""])[1])+" · công "+money(x.rate||0)+"/đêm")); r.append(nm, btn("Sửa","ghost",()=>openArtistEdit(x))); c.append(r); });
+    c.append(btn("Thêm nhân sự band","primary",()=>openArtistEdit(null))); cards.append(c); }
   // bank
   { const c=el("section","card"); c.append(el("h2",null,"Chuyển khoản VietQR"), el("div","small","Mã QR tự điền số tiền và nội dung (số bàn, số hoá đơn). Khách quét bằng app ngân hàng bất kỳ."));
     const bk=el("select"); bk.id="cBank"; bk.append(new Option("Chọn ngân hàng","")); BANKS.forEach(([b,n])=>bk.append(new Option(n,b))); bk.value=S.cafe.bankBin||"";
@@ -2061,7 +2067,11 @@ function openArtistEdit(x){
   const nm=inp("arName","Tên nghệ sĩ",x?.name), rt=inp("arRate","0",x?.rate||"","numeric"), rl=el("select"); rl.id="arRole"; ART_ROLES.forEach(([k,l])=>rl.append(new Option(l,k))); rl.value=x?.role||"voice";
   const err=el("div","err"); sh.append(field("Tên",nm), field("Vai trò",rl), field("Công mặc định / đêm (đ)",rt), err);
   const row=el("div","row"); row.append(btn("Lưu","primary",async()=>{ const n=nm.value.trim(); if(!n){ err.textContent="Nhập tên."; return; }
-    await quiet(put("artists", x?x.id:uid(), {name:n,role:rl.value,rate:num(rt.value)})); closeSheet(); toast("Đã lưu nghệ sĩ"); }), btn("Huỷ","ghost",closeSheet));
+    const dup=Object.values(S.artists).some(z=>z.id!==x?.id && z.name.trim().toLowerCase()===n.toLowerCase()); if(dup){ err.textContent="Tên này đã có trong danh sách."; return; }
+    const old=x?.name; await quiet(put("artists", x?x.id:uid(), {name:n,role:rl.value,rate:num(rt.value)})); closeSheet();
+    if(old && old!==n){ try{ const rs=await fetchRange("bandrota","ts",0,Date.now()+400*864e5); for(const r of rs){ let ch=false; const roles={}; Object.entries(r.roles||{}).forEach(([k,a])=>{ roles[k]=a.map(m=>{ if(m===old){ ch=true; return n; } return m; }); }); const paid={...(r.paid||{})}; if(old in paid){ paid[n]=paid[old]; delete paid[old]; ch=true; }
+        if(ch){ const {id,...base}=r; await quiet(put("bandrota",r.day||id,{...base,roles,paid})); } } BR.data=null; BR.key=""; }catch(e){} }
+    toast("Đã lưu nghệ sĩ"); }), btn("Huỷ","ghost",closeSheet));
   if(x){ const sp=el("span"); sp.style.flex="1"; row.append(sp, btn("Xoá","ghost danger",()=>{ del("artists",x.id); closeSheet(); })); }
   sh.append(row); $("#scrim").hidden=false; nm.focus();
 }
@@ -2344,14 +2354,16 @@ function renderBand(v){
     const wd=["CN","T2","T3","T4","T5","T6","T7"][d.getDay()];
     let hh=`<td style="white-space:nowrap${k===today?";font-weight:700":""}">${wd} ${i}/${d.getMonth()+1}</td>`;
     if(x?.off) hh+=`<td colspan="${BAND_COLS.length}" class="small">Không có band${x.note?" · "+esc(x.note):""}</td>`;
-    else BAND_COLS.forEach(([r])=>{ const names=bandRoles(x)[r]||[]; hh+=`<td>${names.map(nm=>nm===mine?"<b>"+esc(nm)+"</b>":esc(nm)).join(", ")||'<span class="small">–</span>'}</td>`; });
+    else BAND_COLS.forEach(([r])=>{ const names=bandRoles(x)[r]||[]; hh+=`<td>${names.map(nm=>`<label class="bpaid" style="display:block;white-space:nowrap"><input type="checkbox" data-n="${esc(nm)}" ${(x.paid||{})[nm]?"checked":""} ${canEdit?"":"disabled"}> ${nm===mine?"<b>"+esc(nm)+"</b>":esc(nm)}</label>`).join("")||'<span class="small">–</span>'}</td>`; });
     tr.innerHTML=hh;
+    tr.querySelectorAll("label.bpaid").forEach(lb=>{ lb.onclick=e=>e.stopPropagation(); const cb=lb.querySelector("input"); cb.onchange=async()=>{ if(!canEdit||!x) return; const {id,...base}=x; const rec={...base,paid:{...(x.paid||{}),[cb.dataset.n]:cb.checked}}; const i=BR.data.findIndex(z=>z.day===k); if(i>=0) BR.data[i]={...rec,id:k}; await quiet(put("bandrota",k,rec)); render(); }; });
     if(canEdit){ tr.style.cursor="pointer"; tr.onclick=()=>openBandEdit(d,x); }
     tb.append(tr); }
   t.append(tb); sc.append(t); v.append(sc);
-  v.append(Object.assign(el("div","small",canEdit?"Bấm vào một ngày để xếp người diễn.":"Quản lý xếp lịch band."),{style:"margin-top:8px"}));
-  const cnt={}; BR.data.forEach(x=>{ if(x.off) return; const s=new Set(); Object.values(x.roles||{}).forEach(a=>a.forEach(nm=>s.add(nm))); s.forEach(nm=>cnt[nm]=(cnt[nm]||0)+1); });
-  if(Object.keys(cnt).length){ const c=el("section","card"); c.style.marginTop="14px"; c.append(el("h2",null,"Số đêm diễn trong tháng"), hbars(Object.entries(cnt).sort((a,b)=>b[1]-a[1]), n=>n+" đêm")); v.append(c); }
+  v.append(Object.assign(el("div","small",canEdit?"Bấm vào một ngày để xếp người diễn. Tick ô vuông trước tên = đã chi cash cho người đó.":"Quản lý xếp lịch band."),{style:"margin-top:8px"}));
+  const cnt={}; BR.data.forEach(x=>{ if(x.off) return; const s=new Set(); Object.values(bandRoles(x)).forEach(a=>a.forEach(nm=>s.add(nm))); s.forEach(nm=>{ const o=cnt[nm] ||= {n:0,paid:0}; o.n++; if((x.paid||{})[nm]) o.paid++; }); });
+  if(Object.keys(cnt).length){ const c=el("section","card"); c.style.marginTop="14px"; c.append(el("h2",null,"Đêm diễn và cash trong tháng"));
+    Object.entries(cnt).sort((a,b)=>b[1].n-a[1].n).forEach(([nm,o])=>{ const r=el("div","ln"); r.append(el("span",null,nm), el("span","small",o.n+" đêm · đã cash "+o.paid+(o.n>o.paid?" · chưa cash "+(o.n-o.paid):" · đủ"))); c.append(r); }); v.append(c); }
 }
 function openBandEdit(d,x){
   sheetKind="bandrota"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
@@ -2364,7 +2376,7 @@ function openBandEdit(d,x){
     draw(); const add=inp("brAdd_"+r,"Thêm tên khác…"); add.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); const nm=add.value.trim(); if(nm && !roles[r].includes(nm)){ if(r==="khac") roles[r].push(nm); else roles[r]=[nm]; add.value=""; draw(); } } };
     box.append(ch, add); sh.append(box); });
   const nt=inp("brNote","Ghi chú (nếu có)",x?.note||""); sh.append(field("Ghi chú",nt));
-  const row=el("div","row"); row.append(btn("Lưu","primary",async()=>{ closeSheet(); const rec={day:k,ts:new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),off:offc.checked,roles,note:nt.value.trim(),by:me.name};
+  const row=el("div","row"); row.append(btn("Lưu","primary",async()=>{ closeSheet(); const rec={day:k,ts:new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),off:offc.checked,roles,paid:x?.paid||{},note:nt.value.trim(),by:me.name};
       await quiet(put("bandrota",k,rec)); if(BR.data){ const i=BR.data.findIndex(z=>z.day===k); if(i>=0) BR.data[i]={...rec,id:k}; else BR.data.push({...rec,id:k}); } render(); toast("Đã lưu lịch band ngày "+d.getDate()+"/"+(d.getMonth()+1)); }),
     btn("Huỷ","ghost",closeSheet));
   if(x){ const sp=el("span"); sp.style.flex="1"; row.append(sp, btn("Xoá ngày này","ghost danger",async()=>{ closeSheet(); await del("bandrota",k); if(BR.data) BR.data=BR.data.filter(z=>z.day!==k); render(); })); }
