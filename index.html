@@ -1112,6 +1112,45 @@ function hbars(entries, fmt){
   return box;
 }
 const RS={sort:"qty",day:""};
+const RK={month:null,data:null,loading:false,key:""};
+async function loadStockMonth(){
+  RK.loading=true; const a=RK.month, ak=dayKey(a), b=new Date(a.getFullYear(),a.getMonth()+1,1), bk=dayKey(b), end=Date.now()+2*864e5;
+  try{ const [bills,moves]=await Promise.all([fetchRange("bills","paidAt",+a+BIZ_MS,end), fetchRange("stockmoves","at",+a+BIZ_MS,end)]);
+    RK.data={ak,bk,bills:bills.filter(x=>!x.void&&x.day>=ak),moves:moves.filter(x=>(x.day||bizKey(new Date(x.at)))>=ak)}; }catch(e){ RK.data={ak,bk,bills:[],moves:[],err:true}; }
+  RK.key=ak; RK.loading=false; if(view==="baocao") render();
+}
+function stockMonthCard(){
+  RK.month ||= monthStart(new Date());
+  const c=el("section","card"); c.style.gridColumn="1 / -1"; c.append(el("h2",null,"Báo cáo kho theo tháng"));
+  const nav=el("div","row"); nav.style.justifyContent="space-between";
+  const go=n=>{ RK.month=new Date(RK.month.getFullYear(),RK.month.getMonth()+n,1); RK.data=null; RK.key=""; render(); };
+  nav.append(btn("‹","ghost",()=>go(-1)), el("b",null,"Tháng "+(RK.month.getMonth()+1)+"/"+RK.month.getFullYear()), btn("›","ghost",()=>go(1))); c.append(nav);
+  if((RK.data===null||RK.key!==dayKey(RK.month)) && !RK.loading) loadStockMonth();
+  if(RK.loading||RK.data===null||RK.key!==dayKey(RK.month)){ c.append(el("div","small","Đang tải…")); return c; }
+  const D=RK.data, inM=x=>(x.day||bizKey(new Date(x.at)))<D.bk;
+  const row={}; const R=id=>row[id] ||= {id,inq:0,ina:0,use:0,waste:0,wasteA:0,cnt:0,after:0};
+  Object.keys(S.stock).forEach(R);
+  D.moves.forEach(m=>{ const r=R(m.stockId), q=m.qty||0, month=inM(m);
+    if(month){ if(m.type==="in"){ r.inq+=q; r.ina+=m.amount||0; } else if(m.type==="waste"){ r.waste+=-q; r.wasteA+=-(m.amount||0); } else r.cnt+=q; }
+    else r.after+=q; });
+  const useAfter={};
+  D.bills.forEach(b=>Object.entries(b.use||{}).forEach(([k,v])=>{ const r=R(k); if(b.day<D.bk) r.use+=v; else useAfter[k]=(useAfter[k]||0)+v; }));
+  const list=Object.values(row).map(r=>{ const s=S.stock[r.id]||{}, cost=s.cost||0, cur=s.qty||0, net=r.inq-r.waste+r.cnt-r.use;
+    const afterNet=r.after-(useAfter[r.id]||0), close=cur-afterNet, open=close-net; return {...r,name:s.name||"(đã xoá)",unit:s.unit||"",cost,open,close,useA:Math.round(r.use*cost)}; })
+    .filter(r=>r.inq||r.use||r.waste||r.cnt).sort((a,b)=>b.useA-a.useA||a.name.localeCompare(b.name,"vi"));
+  const sumIn=list.reduce((t,r)=>t+r.ina,0), sumUse=list.reduce((t,r)=>t+r.useA,0), sumW=list.reduce((t,r)=>t+r.wasteA,0);
+  const k=el("div","kpis"); [["Tổng tiền nhập kho",money(sumIn)],["Giá trị tiêu thụ (bán)",money(sumUse)],["Giá trị huỷ",money(sumW)]].forEach(([l,val])=>{ const d=el("div","kpi"); d.append(el("span","small",l), el("b",null,val)); k.append(d); }); c.append(k);
+  if(D.err) c.append(el("div","err","Không tải được đủ dữ liệu tháng này."));
+  if(!list.length){ c.append(el("div","small","Tháng này chưa có nhập, bán hay huỷ kho nào.")); return c; }
+  const sc=el("div","scroll"), t=el("table","tbl"); t.innerHTML='<thead><tr><th>Nguyên liệu</th><th class="r">Đầu tháng</th><th class="r">Nhập</th><th class="r">Tiêu thụ</th><th class="r">Huỷ</th><th class="r">Kiểm kê chỉnh</th><th class="r">Cuối tháng</th><th class="r">Tiền nhập</th></tr></thead>';
+  const tb=el("tbody"), f=q=>fmtQty(Math.round(q*100)/100);
+  list.forEach(r=>{ const tr=el("tr"); tr.innerHTML=`<td>${esc(r.name)} <span class="small">${esc(r.unit)}</span></td><td class="r">${f(r.open)}</td><td class="r">${r.inq?f(r.inq):"–"}</td><td class="r"><b>${r.use?f(r.use):"–"}</b></td><td class="r">${r.waste?f(r.waste):"–"}</td><td class="r">${r.cnt?(r.cnt>0?"+":"")+f(r.cnt):"–"}</td><td class="r">${f(r.close)}</td><td class="r">${r.ina?money(r.ina):"–"}</td>`; tb.append(tr); });
+  t.append(tb); sc.append(t); c.append(sc);
+  c.append(el("div","small","Tiêu thụ = lượng nguyên liệu trừ theo công thức khi bán (đã loại hoá đơn huỷ). Đầu và cuối tháng tính ngược từ tồn kho hiện tại. Đơn vị theo từng nguyên liệu."));
+  const csv=[["Nguyên liệu","Đơn vị","Đầu tháng","Nhập","Tiêu thụ","Huỷ","Kiểm kê chỉnh","Cuối tháng","Tiền nhập","Giá trị tiêu thụ"],...list.map(r=>[r.name,r.unit,f(r.open),f(r.inq),f(r.use),f(r.waste),f(r.cnt),f(r.close),r.ina,r.useA])];
+  c.append(btn("Tải CSV báo cáo kho","ghost",()=>saveFile("bao-cao-kho-"+D.ak.slice(0,7)+".csv","\ufeff"+csv.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n"),"Đã tải báo cáo kho")));
+  return c;
+}
 function renderReport(v){
   const bar=el("div","row"); const ch=el("div","chips");
   [["today","Hôm nay"],["yesterday","Hôm qua"],["7d","7 ngày"],["30d","30 ngày"],["month","Tháng này"],["lastmonth","Tháng trước"],["custom","Tuỳ chọn"]].forEach(([k,l])=>{ const b=btn(l,"chip",()=>{ R.preset=k; if(k!=="custom") loadReport(); else render(); }); b.setAttribute("aria-pressed",String(R.preset===k)); ch.append(b); });
@@ -1169,6 +1208,7 @@ function renderReport(v){
       c.append(el("div","small","Phải có = đầu ca + thu tiền mặt − chi từ két. Phiếu chi ngoài két (nhập bổ sung) hiện ở cột Chi nhưng không trừ vào két. Chuyển khoản và thẻ không tính vào két."));
       c.append(btn("Tải CSV đối chiếu két","ghost",()=>saveFile("doi-chieu-ket-"+dayKey(D.a)+".csv","\ufeff"+csv.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n"),"Đã tải file đối chiếu két"))); }
     cards.append(c); }
+  if(can("settings")) cards.append(stockMonthCard());
   { const c=el("section","card"); c.append(el("h2",null,"Theo nhóm món"), hbars(Object.entries(A.cats).sort((a,b)=>b[1]-a[1]), money)); cards.append(c); }
   { const c=el("section","card"); c.style.gridColumn="1 / -1"; c.append(el("h2",null,"Món bán chạy"));
     const sr=el("div","row"); [["qty","Theo số lượng"],["rev","Theo doanh thu"]].forEach(([k,l])=>{ const b=btn(l,"chip",()=>{ RS.sort=k; render(); }); b.setAttribute("aria-pressed",String(RS.sort===k)); sr.append(b); }); c.append(sr);
