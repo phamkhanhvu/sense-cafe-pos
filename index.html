@@ -1212,6 +1212,10 @@ function renderReport(v){
   { const c=el("section","card"); c.append(el("h2",null,"Theo nhóm món"), hbars(Object.entries(A.cats).sort((a,b)=>b[1]-a[1]), money)); cards.append(c); }
   { const c=el("section","card"); c.style.gridColumn="1 / -1"; c.append(el("h2",null,"Món bán chạy"));
     const sr=el("div","row"); [["qty","Theo số lượng"],["rev","Theo doanh thu"]].forEach(([k,l])=>{ const b=btn(l,"chip",()=>{ RS.sort=k; render(); }); b.setAttribute("aria-pressed",String(RS.sort===k)); sr.append(b); }); c.append(sr);
+    { const m0=new Date(D.a.getFullYear(),D.a.getMonth(),1), setM=d=>{ const e=new Date(d.getFullYear(),d.getMonth()+1,0); R.preset="custom"; R.from=dayKey(d); R.to=dayKey(e); RS.day=""; loadReport(); };
+      const mr=el("div","row"); mr.style.cssText="margin-top:8px;justify-content:space-between";
+      mr.append(btn("‹ Tháng trước","ghost",()=>setM(new Date(m0.getFullYear(),m0.getMonth()-1,1))), el("b",null,"Xem theo tháng · "+(m0.getMonth()+1)+"/"+m0.getFullYear()), btn("Tháng sau ›","ghost",()=>setM(new Date(m0.getFullYear(),m0.getMonth()+1,1))));
+      c.append(mr, el("div","small","Bấm đổi tháng sẽ tải lại cả trang báo cáo theo đúng tháng đó (từ ngày 1 đến cuối tháng).")); }
     const okBills=D.bills.filter(b=>!b.void), dayList=[...new Set(okBills.map(b=>b.day))].sort();
     if(RS.day && !dayList.includes(RS.day)) RS.day="";
     const dr=el("div","row"); dr.style.marginTop="8px";
