@@ -220,7 +220,8 @@ nav.tabs .badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 6p
 .tline .q{font-weight:600;font-size:15px;min-width:26px;font-variant-numeric:tabular-nums}
 .tline .n{flex:1;min-width:0}
 .tline .n strong{display:block;font-weight:600}
-.tline .n em{font-style:normal;color:var(--danger);font-size:12px;font-weight:600}
+.tline .n em{font-style:normal;display:block;margin-top:4px;background:#fff3b0;color:#8a1c1c;border-left:4px solid var(--danger);border-radius:6px;padding:4px 8px;font-size:15px;font-weight:700}
+.inote{display:block;margin:3px 0 0;background:#fff3b0;color:#8a1c1c;border-left:4px solid var(--danger);border-radius:6px;padding:3px 8px;font-size:14px;font-weight:700}
 .st{font-size:11px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap;align-self:center;border:0}
 .st-new{background:var(--paper-2);color:var(--fg)}
 .st-making{background:var(--fg);color:var(--lime)}
@@ -851,7 +852,7 @@ function renderKitchen(v){
     th.append(left, el("span","small", mins(f.at)+" · "+hm(f.at))); tk.append(th);
     list.forEach(i=>{
       const b=btn("","tline",()=>setItemState(i, NEXT[i.state])); b.disabled=!me||!canWrite;
-      const n=el("span","n"); n.append(el("strong",null,i.name)); if(i.opts?.length) n.append(el("span","opt",optLabel(i.opts))); if(i.note) n.append(el("em",null,i.note));
+      const n=el("span","n"); n.append(el("strong",null,i.name)); if(i.opts?.length) n.append(el("span","opt",optLabel(i.opts))); if(i.note) n.append(el("em",null,"Ghi chú: "+i.note));
       if(kStation==="all") n.append(el("span","small"," "+STATIONS[i.station||"bar"]));
       b.append(el("span","q",i.qty+"×"), n, el("span","st st-"+i.state, ITEM_ST[i.state])); tk.append(b);
     });
@@ -1380,7 +1381,7 @@ function refreshOrderSheet(){
     cur.append(el("div","label","Đã gọi"));
     its.forEach(i=>{
       const r=el("div","cline"+(i.billed?" billed":""));
-      const n=el("span"); n.append(el("span",null,i.name)); if(i.opts?.length) n.append(el("span","small"," ("+optLabel(i.opts)+")")); if(i.note) n.append(el("span","small"," · "+i.note)); if(i.billed) n.append(el("span","small"," · đã trả"));
+      const n=el("span"); n.append(el("span",null,i.name)); if(i.opts?.length) n.append(el("span","small"," ("+optLabel(i.opts)+")")); if(i.billed) n.append(el("span","small"," · đã trả"));
       const stb=btn(ITEM_ST[i.state],"st st-"+i.state,()=>setItemState(i, NEXT[i.state])); stb.disabled=i.state==="served"; stb.title="Bấm để chuyển trạng thái món";
       const canVoid=!i.billed && (i.state==="new" ? can("order") : can("void"));
       const x=btn("Huỷ","ghost x"); x.hidden=!canVoid;
@@ -1389,6 +1390,7 @@ function refreshOrderSheet(){
       vr.append(reason, btn("Xác nhận huỷ","danger",()=>voidItem(i, reason.value.trim())), btn("Thôi","ghost",()=>{ vr.hidden=true; }));
       x.onclick=()=>{ vr.hidden=false; reason.focus(); };
       const dsc=!i.billed?itemDisc([i],(t.disc||{}).ip):0;
+      if(i.note) n.append(el("span","inote","Ghi chú: "+i.note));
       r.append(el("span","q",i.qty+"×"), n, stb, el("span","money",dsc?money(i.price*i.qty-dsc)+" (−"+money(dsc)+")":money(i.price*i.qty)), x, vr);
       cur.append(r);
       if(!i.billed && can("moveItem")){ const mb=btn("Chuyển món sang bàn khác","ghost",()=>openItemMove(S.tables[t.id],i)); mb.style.cssText="margin:-2px 0 6px 28px;font-size:13px"; cur.append(mb); }
