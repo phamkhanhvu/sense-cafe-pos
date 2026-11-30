@@ -2061,7 +2061,7 @@ function openSongSheet(tid){
   const row=el("div","row"); row.append(btn("Gửi cho ban nhạc","primary",async()=>{ if(!sg.value.trim()){ err.textContent="Nhập tên bài hát."; return; } await addSong(S.tables[tid], sg.value.trim(), si.value.trim(), num(tp.value)); openOrder(S.tables[tid]); }), btn("Quay lại","ghost",()=>openOrder(S.tables[tid])));
   sh.append(row); $("#scrim").hidden=false; sg.focus();
 }
-const ART_ROLES=[["voice","Hát (voice)"],["guitar","Guitar"],["cajon","Cajon"],["khac","Khác"]];
+const ART_ROLES=[["voice","Hát (voice)"],["voice_guitar","Hát (voice) + Guitar"],["guitar","Guitar"],["cajon","Cajon"],["khac","Khác"]];
 function openArtistEdit(x,preset){
   sheetKind="artist"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
   sh.append(Object.assign(el("h3",null,x?"Sửa nghệ sĩ":"Thêm nghệ sĩ"),{id:"sheetTitle"}));
