@@ -941,6 +941,29 @@ function openOpeningEdit(sh){
     toast("Đã sửa tiền đầu ca: "+money(v)); }), btn("Huỷ","ghost",closeSheet));
   s.append(row); $("#scrim").hidden=false; oc.focus();
 }
+const isSeedStock=x=>{ const n=normVi(x.name); return !/^kho/.test(n) && (/^hat dua$/.test(n)||/^hhd$/.test(n)||/hat huong duong/.test(n)); };
+function seedUsageCard(today){
+  const c=el("section","card"); c.append(el("h2",null,"Hạt đã dùng hôm nay"));
+  const bills=Object.values(S.bills).filter(b=>!b.void&&b.day===today); let combo=0, hat=0;
+  bills.forEach(b=>(b.lines||[]).forEach(l=>{ const n=normVi(l.name); if(n==="phieu nuoc + hat") combo+=l.qty||0; else if(n==="hat") hat+=l.qty||0; }));
+  const sold=combo+hat, ids=new Set(Object.values(S.stock).filter(isSeedStock).map(x=>x.id));
+  c.append(el("div","small","Mỗi phiếu nước + hạt và mỗi phần Hạt tính là 1 hạt. Hạt dùng thực tế = tồn cuối ca hôm trước + nhập − tồn cuối ca hôm nay (cộng Hạt Dưa và HHD)."));
+  const l1=el("div","ln"); l1.append(el("span",null,"Bán theo POS: "+combo+" phiếu nước + hạt, "+hat+" phần hạt"), el("b",null,sold+" hạt")); c.append(l1);
+  if(!KX.counts && !KX.cloading) loadCounts(); if(!KX.moves && !KX.loading) loadMoves();
+  if(!KX.counts){ c.append(el("div","small","Đang tải kiểm kê…")); return c; }
+  if(!ids.size){ c.append(el("div","small","Chưa tìm thấy Hạt Dưa hoặc HHD trong kho.")); return c; }
+  const sumOf=r=>(r.lines||[]).filter(l=>ids.has(l.id)).reduce((t,l)=>t+(l.actual||0),0), hasSeed=r=>(r.lines||[]).some(l=>ids.has(l.id));
+  const closes=KX.counts.filter(r=>r.session==="close"&&hasSeed(r));
+  const cur=closes.filter(r=>r.day===today).sort((a,b)=>b.at-a.at)[0], prev=closes.filter(r=>r.day<today).sort((a,b)=>b.at-a.at)[0];
+  if(!cur){ c.append(el("div","small","Chưa có kiểm kê cuối ca hôm nay có Hạt Dưa/HHD. Kiểm kê cuối ca xong sẽ tính ra số hạt đã dùng.")); return c; }
+  if(!prev){ c.append(el("div","small","Chưa có kiểm kê cuối ca của ngày trước để so sánh. Cuối ca hôm nay: "+fmtQty(sumOf(cur))+" hạt.")); return c; }
+  const nhap=(KX.moves||[]).filter(m=>m.type==="in"&&ids.has(m.stockId)&&m.at>prev.at&&m.at<=cur.at).reduce((t,m)=>t+(m.qty||0),0);
+  const used=sumOf(prev)+nhap-sumOf(cur), diff=used-sold;
+  const l2=el("div","ln"); l2.append(el("span",null,"Cuối ca "+fmtDate(prev.day)+": "+fmtQty(sumOf(prev))+(nhap?" · nhập thêm "+fmtQty(nhap):"")+" · cuối ca hôm nay: "+fmtQty(sumOf(cur))), el("b",null,"Dùng thực tế "+fmtQty(used))); c.append(l2);
+  const l3=el("div","ln"); l3.append(el("span",null,"Chênh lệch so với bán theo POS"), el("b",null,diff===0?"Khớp":(diff>0?"Dùng nhiều hơn bán ":"Dùng ít hơn bán ")+fmtQty(Math.abs(diff))));
+  if(diff!==0) l3.style.color="var(--danger)"; c.append(l3);
+  return c;
+}
 function renderCash(v){
   const today=bizKey(), bills=Object.values(S.bills).filter(b=>b.day===today).sort((a,b)=>b.paidAt-a.paidAt);
   const valid=bills.filter(b=>!b.void), total=valid.reduce((s,b)=>s+b.total,0);
@@ -1010,6 +1033,7 @@ function renderCash(v){
     sc.append(el("div","small", "Ca "+hm(s.openedAt)+"–"+hm(s.closedAt)+" ("+s.openedBy+"): "+s.billCount+" HĐ, két "+money(s.countedCash)+(d===0?" · khớp":" · "+(d>0?"dư ":"thiếu ")+money(Math.abs(d)))+(s.note?" · "+s.note:"")));
     const b1=breakdownBox(s.openingBreakdown,"Tiền đầu ca đã đếm ("+money(s.openingCash)+")",false), b2=breakdownBox(s.closingBreakdown,"Tiền cuối ca đã đếm ("+money(s.countedCash)+")",false); if(b1) sc.append(b1); if(b2) sc.append(b2); });
   cards.append(sc);
+  cards.append(seedUsageCard(today));
   // expense card
   const ec=el("section","card"); ec.append(el("h2",null,"Phiếu chi"));
   ec.append(el("div","small","Ghi các khoản chi bằng tiền trong két: mua đá, sữa, rau, ứng lương…"));
@@ -2244,7 +2268,7 @@ function openBookingEdit(b){
 /* ================= view: Kho ================= */
 const KX={day:"",moves:null,loading:false,group:"all",counts:null,cloading:false};
 const MV={in:"Nhập",waste:"Huỷ",count:"Kiểm kho"};
-async function loadMoves(){ KX.loading=true; try{ KX.moves=(await fetchRange("stockmoves","at",Date.now()-30*864e5,Date.now()+864e5)).sort((a,b)=>b.at-a.at); }catch(e){ KX.moves=[]; } KX.loading=false; if(view==="kho") render(); }
+async function loadMoves(){ KX.loading=true; try{ KX.moves=(await fetchRange("stockmoves","at",Date.now()-30*864e5,Date.now()+864e5)).sort((a,b)=>b.at-a.at); }catch(e){ KX.moves=[]; } KX.loading=false; if(view==="kho"||view==="thuchi") render(); }
 function renderStock(v){
   const allItems=Object.values(S.stock), items=allItems.filter(x=>KX.group==="all"||(x.group||"hang")===KX.group).sort((a,b)=>((a.group||"hang")===(b.group||"hang")?0:((a.group||"hang")==="hang"?-1:1)) || (a.order??1e9)-(b.order??1e9) || a.name.localeCompare(b.name,"vi")), low=items.filter(stockLow);
   const top=el("div","row"); top.style.justifyContent="space-between"; top.style.margin="4px 0 12px";
@@ -2311,7 +2335,7 @@ async function seedCatalog(){
   for(const x of KK_SEED){ await quiet(put("stock",uid(),{name:x.n,unit:x.u,group:x.g,qty:x.q,min:0,cost:0,order:i++})); }
   toast("Đã nạp "+KK_SEED.length+" mục. Hãy bấm Kiểm kê để đếm lại cho khớp.");
 }
-async function loadCounts(){ KX.cloading=true; try{ KX.counts=(await fetchRange("counts","at",Date.now()-120*864e5,Date.now()+864e5)).sort((a,b)=>b.at-a.at); }catch(e){ KX.counts=[]; } KX.cloading=false; if(view==="kho") render(); }
+async function loadCounts(){ KX.cloading=true; try{ KX.counts=(await fetchRange("counts","at",Date.now()-120*864e5,Date.now()+864e5)).sort((a,b)=>b.at-a.at); }catch(e){ KX.counts=[]; } KX.cloading=false; if(view==="kho"||view==="thuchi") render(); }
 function openCount(){
   sheetKind="count"; const sh=$("#sheet"); sh.className="sheet wide"; sh.innerHTML="";
   const items=Object.values(S.stock).sort((a,b)=>((a.group||"hang")===(b.group||"hang")?0:((a.group||"hang")==="hang"?-1:1)) || (a.order??1e9)-(b.order??1e9) || a.name.localeCompare(b.name,"vi"));
