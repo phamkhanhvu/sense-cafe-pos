@@ -2395,7 +2395,9 @@ function openStockMove(s, type){
   sh.append(el("div","small","Tồn hiện tại: "+fmtQty(s.qty)+" "+s.unit+(s.cost?" · giá vốn "+money(s.cost)+"/"+s.unit:"")));
   const q=inp("mvQty",type==="count"?"Số lượng thực tế":"Số lượng","",  "decimal"), tot=inp("mvTot","Tổng tiền (đ)","","numeric"), nt=inp("mvNote",type==="in"?"Nhà cung cấp…":"Lý do…");
   const f=el("div","fields"); f.append(field((type==="count"?"Thực tế":"Số lượng")+" ("+s.unit+")",q)); if(type==="in") f.append(field("Tổng tiền nhập (đ)",tot)); f.append(field("Ghi chú",nt)); sh.append(f);
-  let ex=null; if(type==="in"){ const lb=el("label","chk"); ex=el("input"); ex.type="checkbox"; ex.id="mvExp"; lb.append(ex, el("span",null,"Trả bằng tiền trong két (tự ghi phiếu chi)"), el("span")); sh.append(lb); }
+  let ex=null, ex2=null; if(type==="in"){ const lb=el("label","chk"); ex=el("input"); ex.type="checkbox"; ex.id="mvExp"; lb.append(ex, el("span",null,"Trả bằng tiền trong két (tự ghi phiếu chi)"), el("span")); sh.append(lb);
+    const lb2=el("label","chk"); ex2=el("input"); ex2.type="checkbox"; ex2.id="mvDream"; lb2.append(ex2, el("span",null,"Chú Dream trả tiền (ghi phiếu chi ngoài két, không trừ tiền két)"), el("span")); sh.append(lb2);
+    ex.onchange=()=>{ if(ex.checked) ex2.checked=false; }; ex2.onchange=()=>{ if(ex2.checked) ex.checked=false; }; }
   const err=el("div","err"); sh.append(err);
   const row=el("div","row"); row.append(btn("Lưu","primary",async()=>{
     const v=parseNum(q.value); if(!(v>0) && !(type==="count" && q.value.trim()!=="")){ err.textContent="Nhập số lượng."; return; }
@@ -2406,6 +2408,7 @@ function openStockMove(s, type){
     closeSheet();
     await quiet(put("stock",s.id,next)); const id=uid(); await quiet(put("stockmoves",id,mv)); if(KX.moves) KX.moves.unshift({...mv,id});
     if(type==="in" && ex?.checked && mv.amount>0){ const s2=currentShift(); await quiet(put("expenses",uid(),{amount:mv.amount,note:"Nhập "+s.name+(mv.note?" · "+mv.note:""),by:me.name,at:now,day:bizKey(),shiftId:s2?s2.id:null})); }
+    if(type==="in" && ex2?.checked && mv.amount>0){ await quiet(put("expenses",uid(),{amount:mv.amount,cat:"Nhận hàng (chú Dream)",note:"Nhập "+s.name+(mv.note?" · "+mv.note:""),by:me.name,at:now,day:bizKey(),shiftId:null,payer:"dream"})); }
     render(); toast("Đã lưu phiếu "+MV[type].toLowerCase()+" "+s.name);
   }), btn("Huỷ","ghost",closeSheet));
   sh.append(row); $("#scrim").hidden=false; q.focus();
