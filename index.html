@@ -679,6 +679,14 @@ async function autoSettle(){
 let seeded=false;
 async function seedMenu(){
   if(seeded||!me||!can("menu")) return; seeded=true;
+  if(await window.__claim("seed_phieu_banh_1201")){
+    const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
+    const fl=[["Bánh lưỡi mèo","luoi meo"],["Bánh trà xanh","tra xanh"],["Bánh chocolate","chocolate"]];
+    const choices=fl.map(([name,k])=>{ const s=Object.values(S.stock).find(x=>norm(x.name).includes("banh")&&norm(x.name).includes(k)); return {name,price:0,...(s?{s:s.id,a:50}:{})}; });
+    await quiet(put("optgroups","og_banh",{name:"Loại bánh",multi:false,required:true,noDefault:true,sort:3,choices}));
+    const cb=Object.values(S.menu).find(x=>norm(x.name).replace(/\s+/g," ")==="phieu nuoc + banh");
+    if(cb && !(cb.optGroups||[]).includes("og_banh")) await quiet(put("menu",cb.id,{...cb,optGroups:[...(cb.optGroups||[]),"og_banh"]}));
+  }
   if(!(await window.__claim("seed_banh_hat_1118"))) return;
   const items=[["bn_classic","Bánh lưỡi mèo classic",30000,10],["bn_tratxanh","Bánh lưỡi mèo vị trà xanh",30000,11],["hat_19","Hạt",19000,12]];
   for(const [id,name,price,sort] of items) if(!S.menu[id]) await quiet(put("menu",id,{cat:"Bánh & hạt",name,price,station:"bar",available:true,sort,recipe:[],optGroups:[]}));
@@ -1394,6 +1402,9 @@ function closeSheet(){ payUpd=null; $("#scrim").hidden=true; sheetKind=null; she
 $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeSheet(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("#scrim").hidden) closeSheet(); });
 let pickCat=null;
+const catRank=c=>/^phiếu nước/i.test(c)?0:/bánh|hạt/i.test(c)?2:1;
+const drinkKind=n=>{ const s=n.toLowerCase(); if(/bia|one shot|gin|tequila|baileys|sizzling|silence|cocktail|vodka|rum|whisky|rượu|wine/.test(s)) return 4; if(/cafe|cà phê|bạc xỉu|espresso/.test(s)) return 0; if(/trà/.test(s)) return 1; if(/sữa|yogurt|sữa chua/.test(s)) return 2; if(/chocolate|cacao|cocoa/.test(s)) return 3; return 5; };
+const DRINK_ROWS=["Cafe","Trà","Sữa & yogurt","Chocolate & cacao","Có cồn","Khác"];
 function openOrder(t){
   if(!me || !canWrite || document.body.classList.contains("tv")) return;
   if(!can("order") && !can("pay")) return;
@@ -1404,7 +1415,7 @@ function openOrder(t){
   sh.append(Object.assign(el("div","cur"),{id:"oCur"}), Object.assign(el("div","row"),{id:"oActs"}), Object.assign(el("div","row extras"),{id:"oExtra"}));
   if(can("order")){
     sh.append(el("div","label","Thêm món"));
-    const cats=[...new Set(menuList().map(m=>m.cat||"Khác"))]; if(!cats.includes(pickCat)) pickCat=cats[0]||null;
+    const cats=[...new Set(menuList().map(m=>m.cat||"Khác"))].sort((a,b)=>catRank(a)-catRank(b)); if(!cats.includes(pickCat)) pickCat=cats[0]||null;
     const chips=el("div","chips");
     cats.forEach(c=>{ const b=btn(c,"chip",()=>{ pickCat=c; chips.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.textContent===c))); renderPick(); }); b.setAttribute("aria-pressed",String(c===pickCat)); chips.append(b); });
     const nb=el("div","stack"); nb.style.gap="6px"; nb.style.margin="8px 0";
@@ -1852,11 +1863,14 @@ function openOptPanel(m){
   const total=()=>{ let s=m.price; groups.forEach(g=>{ const v=pick[g.id]; if(g.multi) v.forEach(i=>s+=g.choices[i].price||0); else if(v!=null) s+=g.choices[v].price||0; }); return s; };
   function draw(){ body.innerHTML="";
     groups.forEach(g=>{ const row=el("div","stack"); row.style.gap="4px"; row.append(el("span","small",g.name+(g.multi?" · chọn nhiều":"")));
-      const ch=el("div","chips");
-      (g.choices||[]).forEach((c,i)=>{ const on=g.multi?pick[g.id].has(i):pick[g.id]===i;
+      const mk=(c,i)=>{ const on=g.multi?pick[g.id].has(i):pick[g.id]===i;
         const b=btn(c.name+(c.price?" +"+compact(c.price):""),"chip",()=>{ if(g.multi){ on?pick[g.id].delete(i):pick[g.id].add(i); } else pick[g.id]=(pick[g.id]===i && g.required===false)?null:i; draw(); });
-        b.setAttribute("aria-pressed",String(on)); ch.append(b); });
-      row.append(ch); body.append(row); });
+        b.setAttribute("aria-pressed",String(on)); return b; };
+      if(/^nước/i.test(g.name) && (g.choices||[]).length>8){
+        DRINK_ROWS.forEach((lab,k)=>{ const idx=(g.choices||[]).map((c,i)=>[c,i]).filter(([c])=>drinkKind(c.name)===k); if(!idx.length) return;
+          const line=el("div","stack"); line.style.gap="3px"; line.append(el("span","small",lab)); const ch=el("div","chips"); idx.forEach(([c,i])=>ch.append(mk(c,i))); line.append(ch); row.append(line); });
+      } else { const ch=el("div","chips"); (g.choices||[]).forEach((c,i)=>ch.append(mk(c,i))); row.append(ch); }
+      body.append(row); });
     const need=groups.find(g=>!g.multi && g.required!==false && pick[g.id]==null); addB.disabled=!!need;
     addB.textContent=need?"Chọn "+need.name.toLowerCase()+" trước":"Thêm vào phiếu · "+money(total());
   }
