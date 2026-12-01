@@ -1499,7 +1499,14 @@ function refreshOrderSheet(){
 /* ================= sheet: checkout ================= */
 /* ================= helpers: options, promos, stock, loyalty, music ================= */
 const optLabel = opts => (opts||[]).map(o=>o.name).join(", ");
-function itemGroups(m){ return (m?.optGroups||[]).map(id=>S.optgroups[id]).filter(Boolean).sort((a,b)=>(a.sort||0)-(b.sort||0)); }
+const normVi=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/\s+/g," ").trim();
+function banhGroup(){
+  const choices=[["Bánh lưỡi mèo","luoi meo"],["Bánh trà xanh","tra xanh"],["Bánh chocolate","chocolate"]].map(([name,k])=>{ const s=Object.values(S.stock).find(x=>normVi(x.name).includes("banh")&&normVi(x.name).includes(k)); return {name,price:0,...(s?{s:s.id,a:50}:{})}; });
+  return {id:"og_banh_auto",name:"Loại bánh",multi:false,required:true,noDefault:true,sort:3,choices};
+}
+function itemGroups(m){ const gs=(m?.optGroups||[]).map(id=>S.optgroups[id]).filter(Boolean).sort((a,b)=>(a.sort||0)-(b.sort||0));
+  if(m && normVi(m.name)==="phieu nuoc + banh" && !gs.some(g=>/loai banh/.test(normVi(g.name)))) gs.push(banhGroup());
+  return gs; }
 const WD=["CN","T2","T3","T4","T5","T6","T7"];
 const fmtDate = d => { const p=String(d||"").split("-"); if(p.length<3) return d||""; return WD[new Date(d+"T00:00").getDay()]+" "+p[2]+"/"+p[1]; };
 const fmtQty = q => (Math.round((q||0)*100)/100).toLocaleString("vi-VN");
