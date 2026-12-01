@@ -1403,7 +1403,7 @@ $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeSheet()
 document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("#scrim").hidden) closeSheet(); });
 let pickCat=null;
 const catRank=c=>/^phiếu nước/i.test(c)?0:/bánh|hạt/i.test(c)?2:1;
-const drinkKind=n=>{ const s=n.toLowerCase(); if(/bia|one shot|gin|tequila|baileys|sizzling|silence|cocktail|vodka|rum|whisky|rượu|wine/.test(s)) return 4; if(/cafe|cà phê|bạc xỉu|espresso/.test(s)) return 0; if(/trà/.test(s)) return 1; if(/sữa|yogurt|sữa chua/.test(s)) return 2; if(/chocolate|cacao|cocoa/.test(s)) return 3; return 5; };
+const drinkKind=n=>{ const s=n.toLowerCase(); if(/bia|one shot|gin|tequila|baileys|sizzling|silence|cocktail|vodka|rum|whisky|rượu|wine/.test(s)) return 4; if(/cafe|cà phê|bạc xỉu|espresso/.test(s)) return 0; if(/trà|tắc|tac xi/.test(s)) return 1; if(/sữa|yogurt|sữa chua/.test(s)) return 2; if(/chocolate|cacao|cocoa/.test(s)) return 3; return 5; };
 const DRINK_ROWS=["Cafe","Trà","Sữa & yogurt","Chocolate & cacao","Có cồn","Khác"];
 function openOrder(t){
   if(!me || !canWrite || document.body.classList.contains("tv")) return;
