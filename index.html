@@ -952,16 +952,20 @@ function seedUsageCard(today){
   if(!KX.counts && !KX.cloading) loadCounts(); if(!KX.moves && !KX.loading) loadMoves();
   if(!KX.counts){ c.append(el("div","small","Đang tải kiểm kê…")); return c; }
   if(!ids.size){ c.append(el("div","small","Chưa tìm thấy Hạt Dưa hoặc HHD trong kho.")); return c; }
-  const sumOf=r=>(r.lines||[]).filter(l=>ids.has(l.id)).reduce((t,l)=>t+(l.actual||0),0), hasSeed=r=>(r.lines||[]).some(l=>ids.has(l.id));
-  const closes=KX.counts.filter(r=>r.session==="close"&&hasSeed(r));
-  const cur=closes.filter(r=>r.day===today).sort((a,b)=>b.at-a.at)[0], prev=closes.filter(r=>r.day<today).sort((a,b)=>b.at-a.at)[0];
-  if(!cur){ c.append(el("div","small","Chưa có kiểm kê cuối ca hôm nay có Hạt Dưa/HHD. Kiểm kê cuối ca xong sẽ tính ra số hạt đã dùng.")); return c; }
-  if(!prev){ c.append(el("div","small","Chưa có kiểm kê cuối ca của ngày trước để so sánh. Cuối ca hôm nay: "+fmtQty(sumOf(cur))+" hạt.")); return c; }
-  const nhap=(KX.moves||[]).filter(m=>m.type==="in"&&ids.has(m.stockId)&&m.at>prev.at&&m.at<=cur.at).reduce((t,m)=>t+(m.qty||0),0);
-  const used=sumOf(prev)+nhap-sumOf(cur), diff=used-sold;
-  const l2=el("div","ln"); l2.append(el("span",null,"Cuối ca "+fmtDate(prev.day)+": "+fmtQty(sumOf(prev))+(nhap?" · nhập thêm "+fmtQty(nhap):"")+" · cuối ca hôm nay: "+fmtQty(sumOf(cur))), el("b",null,"Dùng thực tế "+fmtQty(used))); c.append(l2);
+  const closes=KX.counts.filter(r=>r.session==="close").sort((x,y)=>y.at-x.at);
+  const lastLine=(id,pred)=>{ for(const r of closes){ if(!pred(r)) continue; const l=(r.lines||[]).find(z=>z.id===id); if(l) return {l,r}; } return null; };
+  const rows=[]; ids.forEach(id=>{ const cur=lastLine(id,r=>r.day===today), prev=lastLine(id,r=>r.day<today); rows.push({id,name:S.stock[id].name,cur,prev}); });
+  const both=rows.filter(x=>x.cur&&x.prev), miss=rows.filter(x=>!(x.cur&&x.prev));
+  if(!both.length){ c.append(el("div","small","Cần kiểm kê cuối ca cả hôm trước lẫn hôm nay cho "+rows.map(x=>x.name).join(" và ")+" thì mới tính được số hạt đã dùng.")); return c; }
+  let used=0, pt=0, ct=0, nhapT=0;
+  both.forEach(x=>{ const nhap=(KX.moves||[]).filter(m=>m.type==="in"&&m.stockId===x.id&&m.at>x.prev.r.at&&m.at<=x.cur.r.at).reduce((t,m)=>t+(m.qty||0),0);
+    const u=(x.prev.l.actual||0)+nhap-(x.cur.l.actual||0); used+=u; pt+=x.prev.l.actual||0; ct+=x.cur.l.actual||0; nhapT+=nhap;
+    const ln=el("div","ln"); ln.append(el("span","small",x.name+": cuối ca "+fmtDate(x.prev.r.day)+" "+fmtQty(x.prev.l.actual)+(nhap?" + nhập "+fmtQty(nhap):"")+" → hôm nay "+fmtQty(x.cur.l.actual)), el("span","small","dùng "+fmtQty(u))); c.append(ln); });
+  const diff=used-sold;
+  const l2=el("div","ln"); l2.append(el("span",null,"Tổng cuối ca trước "+fmtQty(pt)+(nhapT?" + nhập "+fmtQty(nhapT):"")+" − cuối ca hôm nay "+fmtQty(ct)), el("b",null,"Dùng thực tế "+fmtQty(used))); c.append(l2);
   const l3=el("div","ln"); l3.append(el("span",null,"Chênh lệch so với bán theo POS"), el("b",null,diff===0?"Khớp":(diff>0?"Dùng nhiều hơn bán ":"Dùng ít hơn bán ")+fmtQty(Math.abs(diff))));
   if(diff!==0) l3.style.color="var(--danger)"; c.append(l3);
+  if(miss.length){ const w=el("div","small","Chưa tính "+miss.map(x=>x.name).join(", ")+" vì thiếu kiểm kê cuối ca "+(miss.some(x=>!x.cur)?"hôm nay":"hôm trước")+". Kiểm kê đủ cả hai để số chính xác."); w.style.color="var(--danger)"; c.append(w); }
   return c;
 }
 function renderCash(v){
