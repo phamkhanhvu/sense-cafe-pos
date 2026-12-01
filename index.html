@@ -598,6 +598,30 @@ async function moveItem(i, dst){
   if(!left.length) await quiet(put("tables", src.id, {...S.tables[src.id], status:"open", paid:false, pay:null, queuedAt:null, movedFrom:null, guests:null, disc:null, changedAt:now}));
   else await quiet(put("tables", src.id, {...S.tables[src.id], pay:null, disc:sd, changedAt:now}));
 }
+function drinkInfo(i){
+  const m=S.menu[i.menuId]; if(!m) return null;
+  const g=itemGroups(m).find(x=>/^nước/i.test(x.name)); if(!g) return null;
+  const idx=(i.opts||[]).findIndex(o=>g.choices.some(c=>c.name===o.name)); if(idx<0) return null;
+  return {g,idx,cur:g.choices.find(c=>c.name===i.opts[idx].name)};
+}
+function openDrinkSwap(t,i){
+  const di=drinkInfo(i); if(!di) return;
+  sheetKind="swap"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
+  sh.append(Object.assign(el("h3",null,"Đổi món nước"),{id:"sheetTitle"}));
+  sh.append(el("div","small",i.name+" · đang là: "+di.cur.name+" (chỉ đổi được nước, không đổi được phiếu)"));
+  DRINK_ROWS.forEach((lab,k)=>{ const list=di.g.choices.filter(c=>drinkKind(c.name)===k); if(!list.length) return;
+    const line=el("div","stack"); line.style.gap="3px"; line.append(el("span","small",lab)); const ch=el("div","chips");
+    list.forEach(c=>{ const b=btn(c.name+(c.price?" +"+compact(c.price):""),"chip",async()=>{
+        if(c.name===di.cur.name){ openOrder(S.tables[t.id]); return; }
+        const opts=[...i.opts]; opts[di.idx]={name:c.name,price:c.price||0,...(c.s?{s:c.s,a:c.a||0}:{})};
+        const price=i.price-(di.cur.price||0)+(c.price||0);
+        await quiet(put("items",i.id,{...i,opts,price})); closeSheet();
+        const cur=S.tables[t.id]; if(cur&&cur.pay) await quiet(put("tables",t.id,{...cur,pay:null,changedAt:Date.now()}));
+        toast("Đã đổi sang "+c.name+(price!==i.price?" · giá "+money(price):"")); });
+      b.setAttribute("aria-pressed",String(c.name===di.cur.name)); ch.append(b); });
+    line.append(ch); sh.append(line); });
+  const row=el("div","row"); row.append(btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false;
+}
 function openItemMove(t,i){
   sheetKind="move"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
   sh.append(Object.assign(el("h3",null,"Chuyển món sang bàn khác"),{id:"sheetTitle"}));
@@ -1458,6 +1482,7 @@ function refreshOrderSheet(){
       if(i.note) n.append(el("span","inote","Ghi chú: "+i.note));
       r.append(el("span","q",i.qty+"×"), n, stb, el("span","money",dsc?money(i.price*i.qty-dsc)+" (−"+money(dsc)+")":money(i.price*i.qty)), x, vr);
       cur.append(r);
+      if(!i.billed && can("order") && drinkInfo(i)){ const sb=btn("Đổi món nước","ghost",()=>openDrinkSwap(S.tables[t.id],i)); sb.style.cssText="margin:-2px 6px 6px 28px;font-size:13px"; cur.append(sb); }
       if(!i.billed && can("moveItem")){ const mb=btn("Chuyển món sang bàn khác","ghost",()=>openItemMove(S.tables[t.id],i)); mb.style.cssText="margin:-2px 0 6px 28px;font-size:13px"; cur.append(mb); }
       if(!i.billed && can("discount")){ const dr2=el("div","row"); dr2.style.cssText="margin:-2px 0 6px 28px;gap:6px"; dr2.append(el("span","small","Giảm món:"));
         [10,20].forEach(p=>{ const b=btn("−"+p+"%","chip",()=>setItemDisc(t.id,i.id,p)); b.setAttribute("aria-pressed",String(((t.disc||{}).ip||{})[i.id]===p)); dr2.append(b); });
