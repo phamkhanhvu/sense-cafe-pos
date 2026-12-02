@@ -947,25 +947,27 @@ function seedUsageCard(today){
   const bills=Object.values(S.bills).filter(b=>!b.void&&b.day===today); let combo=0, hat=0;
   bills.forEach(b=>(b.lines||[]).forEach(l=>{ const n=normVi(l.name); if(n==="phieu nuoc + hat") combo+=l.qty||0; else if(n==="hat") hat+=l.qty||0; }));
   const sold=combo+hat, ids=new Set(Object.values(S.stock).filter(isSeedStock).map(x=>x.id));
-  c.append(el("div","small","Mỗi phiếu nước + hạt và mỗi phần Hạt tính là 1 hạt. Hạt dùng thực tế = tồn cuối ca hôm trước + nhập − tồn cuối ca hôm nay (cộng Hạt Dưa và HHD)."));
+  c.append(el("div","small","Mỗi phiếu nước + hạt và mỗi phần Hạt tính là 1 hạt. Hạt dùng thực tế = tồn cuối ca hôm trước + nhập − tồn cuối ca hôm nay (tổng Hạt Dưa + HHD, hai loại gộp lại; loại nào hôm nay chưa đếm thì giữ số kiểm kê gần nhất)."));
   const l1=el("div","ln"); l1.append(el("span",null,"Bán theo POS: "+combo+" phiếu nước + hạt, "+hat+" phần hạt"), el("b",null,sold+" hạt")); c.append(l1);
   if(!KX.counts && !KX.cloading) loadCounts(); if(!KX.moves && !KX.loading) loadMoves();
   if(!KX.counts){ c.append(el("div","small","Đang tải kiểm kê…")); return c; }
   if(!ids.size){ c.append(el("div","small","Chưa tìm thấy Hạt Dưa hoặc HHD trong kho.")); return c; }
   const closes=KX.counts.filter(r=>r.session==="close").sort((x,y)=>y.at-x.at);
   const lastLine=(id,pred)=>{ for(const r of closes){ if(!pred(r)) continue; const l=(r.lines||[]).find(z=>z.id===id); if(l) return {l,r}; } return null; };
-  const rows=[]; ids.forEach(id=>{ const cur=lastLine(id,r=>r.day===today), prev=lastLine(id,r=>r.day<today); rows.push({id,name:S.stock[id].name,cur,prev}); });
-  const both=rows.filter(x=>x.cur&&x.prev), miss=rows.filter(x=>!(x.cur&&x.prev));
-  if(!both.length){ c.append(el("div","small","Cần kiểm kê cuối ca cả hôm trước lẫn hôm nay cho "+rows.map(x=>x.name).join(" và ")+" thì mới tính được số hạt đã dùng.")); return c; }
-  let used=0, pt=0, ct=0, nhapT=0;
-  both.forEach(x=>{ const nhap=(KX.moves||[]).filter(m=>m.type==="in"&&m.stockId===x.id&&m.at>x.prev.r.at&&m.at<=x.cur.r.at).reduce((t,m)=>t+(m.qty||0),0);
-    const u=(x.prev.l.actual||0)+nhap-(x.cur.l.actual||0); used+=u; pt+=x.prev.l.actual||0; ct+=x.cur.l.actual||0; nhapT+=nhap;
-    const ln=el("div","ln"); ln.append(el("span","small",x.name+": cuối ca "+fmtDate(x.prev.r.day)+" "+fmtQty(x.prev.l.actual)+(nhap?" + nhập "+fmtQty(nhap):"")+" → hôm nay "+fmtQty(x.cur.l.actual)), el("span","small","dùng "+fmtQty(u))); c.append(ln); });
-  const diff=used-sold;
-  const l2=el("div","ln"); l2.append(el("span",null,"Tổng cuối ca trước "+fmtQty(pt)+(nhapT?" + nhập "+fmtQty(nhapT):"")+" − cuối ca hôm nay "+fmtQty(ct)), el("b",null,"Dùng thực tế "+fmtQty(used))); c.append(l2);
+  const todayCounts=closes.filter(r=>r.day===today&&(r.lines||[]).some(l=>ids.has(l.id)));
+  if(!todayCounts.length){ c.append(el("div","small","Chưa có kiểm kê cuối ca hôm nay có Hạt Dưa/HHD. Kiểm kê xong sẽ tính ra số hạt đã dùng.")); return c; }
+  const prevCloses=closes.filter(r=>r.day<today&&(r.lines||[]).some(l=>ids.has(l.id)));
+  if(!prevCloses.length){ c.append(el("div","small","Chưa có kiểm kê cuối ca ngày trước để so sánh.")); return c; }
+  const prevDay=prevCloses[0].day, prevAt=prevCloses[0].at, curAt=todayCounts[0].at;
+  let pt=0, ct=0, nhapT=0; const parts=[];
+  ids.forEach(id=>{ const p=lastLine(id,r=>r.day<=prevDay), q=lastLine(id,r=>r.day<=today), pv=p?p.l.actual||0:0, cv=q?q.l.actual||0:0;
+    pt+=pv; ct+=cv; parts.push(S.stock[id].name+" "+fmtQty(pv)+" → "+fmtQty(cv)); });
+  nhapT=(KX.moves||[]).filter(m=>m.type==="in"&&ids.has(m.stockId)&&m.at>prevAt&&m.at<=curAt).reduce((t,m)=>t+(m.qty||0),0);
+  const used=pt+nhapT-ct, diff=used-sold;
+  c.append(Object.assign(el("div","small",parts.join(" · ")+" (đầu → cuối)"),{}));
+  const l2=el("div","ln"); l2.append(el("span",null,"Tổng cuối ca "+fmtDate(prevDay)+": "+fmtQty(pt)+(nhapT?" + nhập "+fmtQty(nhapT):"")+" − tổng cuối ca hôm nay: "+fmtQty(ct)), el("b",null,"Dùng thực tế "+fmtQty(used))); c.append(l2);
   const l3=el("div","ln"); l3.append(el("span",null,"Chênh lệch so với bán theo POS"), el("b",null,diff===0?"Khớp":(diff>0?"Dùng nhiều hơn bán ":"Dùng ít hơn bán ")+fmtQty(Math.abs(diff))));
   if(diff!==0) l3.style.color="var(--danger)"; c.append(l3);
-  if(miss.length){ const w=el("div","small","Chưa tính "+miss.map(x=>x.name).join(", ")+" vì thiếu kiểm kê cuối ca "+(miss.some(x=>!x.cur)?"hôm nay":"hôm trước")+". Kiểm kê đủ cả hai để số chính xác."); w.style.color="var(--danger)"; c.append(w); }
   return c;
 }
 function renderCash(v){
