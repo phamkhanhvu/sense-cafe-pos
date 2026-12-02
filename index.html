@@ -2325,9 +2325,34 @@ function renderStock(v){
       const tb=el("tbody"); [...ls].sort((x,y)=>(y.diff?1:0)-(x.diff?1:0)).forEach(l=>{ const r=el("tr"); r.innerHTML=`<td>${esc(l.name)}</td><td class="r">${fmtQty(l.expected)}</td><td class="r"><b>${fmtQty(l.actual)}</b> <span class="small">${esc(l.unit||"")}</span></td><td class="r ${l.diff?"danger":""}">${l.diff?((l.diff>0?"+":"")+fmtQty(l.diff)):"khớp"}</td><td class="r">${l.received?"+"+fmtQty(l.received):""}</td>`; tb.append(r); });
       t.append(tb); sc.append(t); d.append(sc);
       if(c.note) d.append(el("div","small","Ghi chú: "+c.note));
-      d.append(btn("In báo cáo","ghost",()=>printCountReport(c))); hc.append(d); });
+      d.append(btn("In báo cáo","ghost",()=>printCountReport(c))); if(can("settings")) d.append(btn("Sửa lần kiểm kê","ghost",()=>openCountEdit(c))); hc.append(d); });
   }
   v.append(hc);
+}
+function openCountEdit(c){
+  sheetKind="countedit"; const sh=$("#sheet"); sh.className="sheet wide"; sh.innerHTML="";
+  sh.append(Object.assign(el("h3",null,"Sửa lần kiểm kê"),{id:"sheetTitle"}));
+  sh.append(el("div","small",new Date(c.at).toLocaleString("vi-VN")+" · "+(c.sessionLabel||"Kiểm kê")+" · "+(c.by||"")));
+  sh.append(el("div","small","Sửa cột Hệ thống nếu số máy ghi lúc đó sai; sửa Đếm được nếu đếm nhầm (tồn kho hiện tại cũng đổi theo phần chênh). Dòng điều chỉnh kho của lần kiểm kê này được tính lại."));
+  const ls=c.lines||[], ins=ls.map(l=>{ const e=inp(null,null,String(l.expected),"decimal"), a=inp(null,null,String(l.actual),"decimal"); e.removeAttribute("id"); a.removeAttribute("id"); e.style.width=a.style.width="90px"; return {l,e,a}; });
+  const sc=el("div","scroll"), t=el("table","tbl"); t.innerHTML='<thead><tr><th>Mặt hàng</th><th class="r">Hệ thống</th><th class="r">Đếm được</th></tr></thead>'; const tb=el("tbody");
+  ins.forEach(({l,e,a})=>{ const r=el("tr"), c1=el("td",null,l.name+" ("+(l.unit||"")+")"), c2=el("td","r"), c3=el("td","r"); c2.append(e); c3.append(a); r.append(c1,c2,c3); tb.append(r); }); t.append(tb); sc.append(t); sh.append(sc);
+  const err=el("div","err"); sh.append(err);
+  const save=btn("Lưu sửa","primary",async()=>{
+    const ch=ins.map(x=>({...x,ne:parseNum(x.e.value),na:parseNum(x.a.value)})).filter(x=>x.ne!==x.l.expected||x.na!==x.l.actual);
+    if(!ch.length){ closeSheet(); return; }
+    if(ch.some(x=>!isFinite(x.ne)||!isFinite(x.na))){ err.textContent="Số không hợp lệ."; return; }
+    if(!confirm("Lưu sửa "+ch.length+" dòng của lần kiểm kê này? Tồn kho và dòng điều chỉnh sẽ được tính lại.")) return;
+    save.disabled=true; let mvs=[]; try{ mvs=(await fetchRange("stockmoves","at",c.at-2000,c.at+2000)).filter(m=>m.type==="count"); }catch(e){}
+    const lines=ls.map(l=>l);
+    for(const x of ch){ const nd=Math.round((x.na-x.ne)*100)/100, i=ls.indexOf(x.l); lines[i]={...x.l,expected:x.ne,actual:x.na,diff:nd};
+      const s=S.stock[x.l.id]; if(s && x.na!==x.l.actual) await quiet(put("stock",s.id,{...s,qty:Math.round(((s.qty||0)+x.na-x.l.actual)*100)/100}));
+      const m=mvs.find(z=>z.stockId===x.l.id);
+      if(m){ if(nd===0) await quiet(del("stockmoves",m.id)); else await quiet(put("stockmoves",m.id,{...m,qty:nd,amount:Math.round(nd*((s&&s.cost)||0))})); }
+      else if(nd!==0) await quiet(put("stockmoves",uid(),{stockId:x.l.id,name:x.l.name,unit:x.l.unit,type:"count",qty:nd,amount:Math.round(nd*((s&&s.cost)||0)),note:c.sessionLabel||"Kiểm kê",by:me.name,at:c.at,day:c.day||bizKey(new Date(c.at))})); }
+    const rec={...c,lines,edited:{by:me.name,at:Date.now()}}; const {id,...base}=rec; await quiet(put("counts",c.id,base));
+    const k=KX.counts.findIndex(z=>z.id===c.id); if(k>=0) KX.counts[k]=rec; KX.moves=null; closeSheet(); render(); toast("Đã sửa lần kiểm kê"); });
+  const row=el("div","row"); row.append(save, btn("Huỷ","ghost",closeSheet)); sh.append(row); $("#scrim").hidden=false;
 }
 function printCountReport(c){
   const ls=c.lines||[], bad=ls.filter(l=>l.diff), when=new Date(c.at).toLocaleString("vi-VN");
