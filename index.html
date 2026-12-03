@@ -1086,11 +1086,24 @@ function renderCash(v){
       noPrint.forEach(b=>{ const r=el("div","ln"); r.append(el("span",null,hm(b.paidAt)+" · Bàn "+b.tableLabel+" · "+METHODS[b.method]+" · "+(b.by||"")), el("span","money",money(b.total))); pc.append(r); }); }
     v.append(pc); }
   // bills
-  const bl=el("div","bills"); bl.style.marginTop="18px"; bl.append(el("div","label","Hoá đơn hôm nay"));
-  if(!bills.length) bl.append(el("div","empty","Chưa có hoá đơn nào hôm nay."));
-  bills.forEach(b=>bl.append(billRow(b)));
+  const bl=el("div","bills"); bl.style.marginTop="18px";
+  const yd=can("settings")&&BILLDAY.on;
+  bl.append(el("div","label",yd?"Hoá đơn hôm qua":"Hoá đơn hôm nay"));
+  if(can("settings")){ const tg=el("div","row"); tg.style.margin="6px 0";
+    const b1=btn("Hôm nay",yd?"ghost":"primary",()=>{ BILLDAY.on=false; render(); }), b2=btn("Hôm qua",yd?"primary":"ghost",async()=>{ BILLDAY.on=true; BILLDAY.list=null; render(); const [a,b]=presetRange("yesterday"); try{ BILLDAY.list=(await fetchRange("bills","paidAt",+a,+b)).sort((x,y)=>y.paidAt-x.paidAt); }catch(e){ BILLDAY.list=[]; BILLDAY.err="Không tải được hoá đơn hôm qua."; } render(); });
+    tg.append(b1,b2); bl.append(tg); }
+  if(yd){
+    if(!BILLDAY.list) bl.append(el("div","empty","Đang tải…"));
+    else { const ok=BILLDAY.list.filter(b=>!b.void); bl.append(el("div","small",ok.length+" hoá đơn · "+money(ok.reduce((t,b)=>t+(b.total||0),0))+(BILLDAY.err?" · "+BILLDAY.err:"")));
+      if(!BILLDAY.list.length) bl.append(el("div","empty","Không có hoá đơn nào hôm qua."));
+      BILLDAY.list.forEach(b=>bl.append(billRow(b))); }
+  } else {
+    if(!bills.length) bl.append(el("div","empty","Chưa có hoá đơn nào hôm nay."));
+    bills.forEach(b=>bl.append(billRow(b)));
+  }
   v.append(bl);
 }
+const BILLDAY={on:false,list:null,err:""};
 function billRow(b){
   const d=el("details","bill"+(b.void?" void":"")), s=el("summary");
   s.append(el("span","small money",hm(b.paidAt)), el("span",null,"Bàn "+b.tableLabel+" · "+METHODS[b.method]+(b.void?" · ĐÃ HUỶ":"")), el("strong","money",money(b.total)));
