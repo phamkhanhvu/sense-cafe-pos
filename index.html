@@ -607,20 +607,32 @@ function drinkInfo(i){
 function openDrinkSwap(t,i){
   const di=drinkInfo(i); if(!di) return;
   sheetKind="swap"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
+  const m=S.menu[i.menuId], tg=itemGroups(m).filter(g=>g!==di.g&&g.id!==di.g.id&&/nóng|đá/i.test(g.name));
+  const tcur=tg.map(g=>({g,idx:(i.opts||[]).findIndex(o=>g.choices.some(c=>c.name===o.name))}));
+  let pickD=di.cur, pickT=tcur.map(x=>x.idx>=0?(i.opts[x.idx]&&x.g.choices.find(c=>c.name===i.opts[x.idx].name)):null);
   sh.append(Object.assign(el("h3",null,"Đổi món nước"),{id:"sheetTitle"}));
-  sh.append(el("div","small",i.name+" · đang là: "+di.cur.name+" (chỉ đổi được nước, không đổi được phiếu)"));
-  DRINK_ROWS.forEach((lab,k)=>{ const list=di.g.choices.filter(c=>drinkKind(c.name)===k); if(!list.length) return;
-    const line=el("div","stack"); line.style.gap="3px"; line.append(el("span","small",lab)); const ch=el("div","chips");
-    list.forEach(c=>{ const b=btn(c.name+(c.price?" +"+compact(c.price):""),"chip",async()=>{
-        if(c.name===di.cur.name){ openOrder(S.tables[t.id]); return; }
-        const opts=[...i.opts]; opts[di.idx]={name:c.name,price:c.price||0,...(c.s?{s:c.s,a:c.a||0}:{})};
-        const price=i.price-(di.cur.price||0)+(c.price||0);
-        await quiet(put("items",i.id,{...i,opts,price})); closeSheet();
-        const cur=S.tables[t.id]; if(cur&&cur.pay) await quiet(put("tables",t.id,{...cur,pay:null,changedAt:Date.now()}));
-        toast("Đã đổi sang "+c.name+(price!==i.price?" · giá "+money(price):"")); });
-      b.setAttribute("aria-pressed",String(c.name===di.cur.name)); ch.append(b); });
-    line.append(ch); sh.append(line); });
-  const row=el("div","row"); row.append(btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false;
+  sh.append(el("div","small",i.name+" · chỉ đổi được nước và nóng/đá, không đổi được phiếu"));
+  const body=el("div","stack"); body.style.gap="8px"; sh.append(body);
+  const saveB=btn("","primary");
+  const newPrice=()=>i.price-(di.cur.price||0)+(pickD.price||0)-tcur.reduce((s,x,k)=>s+(x.idx>=0&&pickT[k]?((x.g.choices.find(c=>c.name===i.opts[x.idx].name)||{}).price||0):0),0)+tg.reduce((s,g,k)=>s+((tcur[k].idx>=0&&pickT[k])?(pickT[k].price||0):0),0);
+  function draw(){ body.innerHTML="";
+    DRINK_ROWS.forEach((lab,k)=>{ const list=di.g.choices.filter(c=>drinkKind(c.name)===k); if(!list.length) return;
+      const line=el("div","stack"); line.style.gap="3px"; line.append(el("span","small",lab)); const ch=el("div","chips");
+      list.forEach(c=>{ const b=btn(c.name+(c.price?" +"+compact(c.price):""),"chip",()=>{ pickD=c; draw(); }); b.setAttribute("aria-pressed",String(c.name===pickD.name)); ch.append(b); });
+      line.append(ch); body.append(line); });
+    tg.forEach((g,k)=>{ const line=el("div","stack"); line.style.gap="3px"; line.append(el("span","small",g.name)); const ch=el("div","chips");
+      g.choices.forEach(c=>{ const b=btn(c.name+(c.price?" +"+compact(c.price):""),"chip",()=>{ pickT[k]=c; draw(); }); b.setAttribute("aria-pressed",String(!!pickT[k]&&pickT[k].name===c.name)); ch.append(b); });
+      line.append(ch); body.append(line); });
+    const np=newPrice(); saveB.textContent="Lưu · "+pickD.name+(np!==i.price?" · giá "+money(np):"");
+  }
+  saveB.onclick=async()=>{
+    const opts=[...i.opts]; opts[di.idx]={name:pickD.name,price:pickD.price||0,...(pickD.s?{s:pickD.s,a:pickD.a||0}:{})};
+    tcur.forEach((x,k)=>{ const c=pickT[k]; if(!c) return; const o={name:c.name,price:c.price||0,...(c.s?{s:c.s,a:c.a||0}:{})}; if(x.idx>=0) opts[x.idx]=o; else opts.push(o); });
+    const price=newPrice();
+    await quiet(put("items",i.id,{...i,opts,price})); closeSheet();
+    const cur=S.tables[t.id]; if(cur&&cur.pay) await quiet(put("tables",t.id,{...cur,pay:null,changedAt:Date.now()}));
+    toast("Đã đổi: "+optLabel(opts)+(price!==i.price?" · giá "+money(price):"")); };
+  const row=el("div","row"); row.append(saveB, btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false; draw();
 }
 function openItemMove(t,i){
   sheetKind="move"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
