@@ -1104,6 +1104,25 @@ function renderCash(v){
   v.append(bl);
 }
 const BILLDAY={on:false,list:null,err:""};
+function makeUpShiftCard(){
+  const c=el("section","card"); c.style.gridColumn="1 / -1"; c.append(el("h2",null,"Thêm ca bù (ngày quên mở ca)"));
+  c.append(el("div","small","Tạo ca đã đóng cho ngày chưa có ca. Thu tiền mặt và chi lấy tự động từ hoá đơn và phiếu chi của ngày đó."));
+  const dd=inp("mcDay",null,""); dd.type="date"; const op=inp("mcOpen","Tiền đầu ca (đ)","","numeric"), ct=inp("mcCount","Tiền đếm cuối ca (đ)","","numeric"), nt=inp("mcNote","Ghi chú (tuỳ chọn)","");
+  const fl=el("div","fields"); fl.append(field("Ngày",dd),field("Đầu ca",op),field("Đếm cuối ca",ct),field("Ghi chú",nt)); c.append(fl);
+  const err=el("div","err");
+  c.append(err, btn("Tạo ca bù","primary",async()=>{
+    err.textContent=""; const day=dd.value, o=num(op.value), g=num(ct.value);
+    if(!day){ err.textContent="Chọn ngày."; return; } if(!(o>=0)||op.value.trim()===""){ err.textContent="Nhập tiền đầu ca."; return; } if(ct.value.trim()===""){ err.textContent="Nhập tiền đếm cuối ca."; return; }
+    if(Object.values(S.shifts).some(x=>(x.day||bizKey(new Date(x.openedAt)))===day)){ err.textContent="Ngày này đã có ca, hãy dùng Sửa đầu ca."; return; }
+    const a=new Date(day+"T00:00").getTime()+BIZ_MS, b=a+86400000;
+    let bl=[],ex=[]; try{ bl=(await fetchRange("bills","paidAt",a,b)).filter(x=>!x.void); ex=await fetchRange("expenses","at",a,b); }catch(e){ err.textContent="Không tải được dữ liệu ngày này."; return; }
+    const cash=bl.filter(x=>x.method==="cash").reduce((t,x)=>t+x.total,0), tr=bl.filter(x=>x.method==="transfer").reduce((t,x)=>t+x.total,0), cd=bl.filter(x=>x.method==="card").reduce((t,x)=>t+x.total,0), exp=ex.reduce((t,x)=>t+x.amount,0), need=o+cash-exp;
+    if(!confirm("Tạo ca bù ngày "+day.split("-").reverse().join("/")+":\nĐầu ca "+money(o)+" + thu tiền mặt "+money(cash)+" − chi "+money(exp)+" = phải có "+money(need)+"\nĐếm cuối ca "+money(g)+(g===need?" (khớp)":" (lệch "+money(g-need)+")")+"\n(Doanh thu cả ngày "+money(cash+tr+cd)+", "+bl.length+" hoá đơn)")) return;
+    await quiet(put("shifts",uid(),{openedBy:me.name,openedAt:a+3*3600000,openingCash:o,closedAt:a+17*3600000,closedBy:me.name,countedCash:g,expectedCash:need,cashSales:cash,transferSales:tr,cardSales:cd,expenseTotal:exp,billCount:bl.length,day,note:(nt.value.trim()?nt.value.trim()+" · ":"")+"Ca bù do "+me.name+" tạo",manual:true}));
+    toast("Đã tạo ca bù"); try{ await loadReport(); }catch(e){} render();
+  }));
+  return c;
+}
 function billRow(b){
   const d=el("details","bill"+(b.void?" void":"")), s=el("summary");
   s.append(el("span","small money",hm(b.paidAt)), el("span",null,"Bàn "+b.tableLabel+" · "+METHODS[b.method]+(b.void?" · ĐÃ HUỶ":"")), el("strong","money",money(b.total)));
@@ -1298,6 +1317,7 @@ function renderReport(v){
       c.append(el("div","small","Phải có = đầu ca + thu tiền mặt − chi từ két. Phiếu chi ngoài két (nhập bổ sung) hiện ở cột Chi nhưng không trừ vào két. Chuyển khoản và thẻ không tính vào két."));
       c.append(btn("Tải CSV đối chiếu két","ghost",()=>saveFile("doi-chieu-ket-"+dayKey(D.a)+".csv","\ufeff"+csv.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n"),"Đã tải file đối chiếu két"))); }
     cards.append(c); }
+  if(can("settings")) cards.append(makeUpShiftCard());
   if(can("settings")) cards.append(stockMonthCard());
   { const c=el("section","card"); c.append(el("h2",null,"Theo nhóm món"), hbars(Object.entries(A.cats).sort((a,b)=>b[1]-a[1]), money)); cards.append(c); }
   { const c=el("section","card"); c.style.gridColumn="1 / -1"; c.append(el("h2",null,"Món bán chạy"));
