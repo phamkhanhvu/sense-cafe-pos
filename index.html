@@ -1068,7 +1068,10 @@ function renderCash(v){
           if(!confirm("Sửa phiếu chi từ "+money(e.amount)+" thành "+money(na)+"?")) return;
           const d=na-e.amount; await quiet(put("expenses",e.id,{...e,amount:na,edited:{from:e.amount,by:me.name,at:Date.now()}}));
           const sh=e.shiftId&&S.shifts[e.shiftId]; if(sh&&sh.closedAt) await quiet(put("shifts",sh.id,{...sh,expenseTotal:(sh.expenseTotal||0)+d,expectedCash:(sh.expectedCash||0)-d}));
-          toast("Đã sửa phiếu chi thành "+money(na)); }); eb.style.padding="2px 8px"; r.append(eb); }
+          toast("Đã sửa phiếu chi thành "+money(na)); }); eb.style.padding="2px 8px"; r.append(eb);
+        const xb=btn("Xoá","ghost danger",async()=>{ if(!confirm("Xoá vĩnh viễn phiếu chi \""+(e.note||e.cat||"")+"\" "+money(e.amount)+"?\nKhông hoàn tác được.")) return;
+          await quiet(del("expenses",e.id)); const sh=e.shiftId&&S.shifts[e.shiftId]; if(sh&&sh.closedAt) await quiet(put("shifts",sh.id,{...sh,expenseTotal:Math.max(0,(sh.expenseTotal||0)-e.amount),expectedCash:(sh.expectedCash||0)+e.amount}));
+          toast("Đã xoá phiếu chi "+money(e.amount)); }); xb.style.padding="2px 8px"; r.append(xb); }
       l.append(r); }); ec.append(l); }
   cards.append(ec);
   v.append(cards);
