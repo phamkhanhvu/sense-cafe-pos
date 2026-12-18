@@ -219,6 +219,10 @@ nav.tabs .badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 6p
 .tline:last-child{border-bottom:0}
 .tline .q{font-weight:600;font-size:15px;min-width:26px;font-variant-numeric:tabular-nums}
 .tline .n{flex:1;min-width:0}
+.ticket .tline{align-items:center}
+.ticket .tline .q{font-size:34px;font-weight:900;line-height:1;min-width:64px;text-align:center;background:var(--ink,#111);color:#fff;border-radius:10px;padding:8px 6px}
+.ticket .tline .q.multi{background:var(--danger);color:#fff;outline:3px solid #fff3b0}
+.ticket .tline .n strong{font-size:18px;font-weight:800}
 .tline .n strong{display:block;font-weight:600}
 .tline .n em{font-style:normal;display:block;margin-top:4px;background:#fff3b0;color:#8a1c1c;border-left:4px solid var(--danger);border-radius:6px;padding:4px 8px;font-size:15px;font-weight:700}
 .inote{display:block;margin:3px 0 0;background:#fff3b0;color:#8a1c1c;border-left:4px solid var(--danger);border-radius:6px;padding:3px 8px;font-size:14px;font-weight:700}
@@ -898,7 +902,7 @@ function renderKitchen(v){
       const b=btn("","tline",()=>setItemState(i, NEXT[i.state])); b.disabled=!me||!canWrite;
       const n=el("span","n"); n.append(el("strong",null,i.name)); if(i.opts?.length) n.append(el("span","opt",optLabel(i.opts))); if(i.note) n.append(el("em",null,"Ghi chú: "+i.note));
       if(kStation==="all") n.append(el("span","small"," "+STATIONS[i.station||"bar"]));
-      b.append(el("span","q",i.qty+"×"), n, el("span","st st-"+i.state, ITEM_ST[i.state])); tk.append(b);
+      b.append(el("span","q"+(i.qty>1?" multi":""),i.qty+"×"), n, el("span","st st-"+i.state, ITEM_ST[i.state])); tk.append(b);
     });
     const ft=el("div","tfoot"); const all=btn("Xong cả phiếu","primary",async()=>{ for(const i of list) await setItemState(i,"done"); toast("Bàn "+f.tableLabel+": món đã xong, chờ mang ra"); });
     all.disabled=!me||!canWrite; ft.append(all); tk.append(ft); wrap.append(tk);
