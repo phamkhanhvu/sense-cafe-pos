@@ -1588,6 +1588,7 @@ function refreshOrderSheet(){
   };
   if(can("move") && its.length) acts.append(btn("Chuyển bàn","",()=>openMoveSheet(S.tables[t.id])));
   if(can("move")||can("pay")) acts.append(clr);
+  if(can("void") && its.length){ const hb=btn("Huỷ bàn (gọi nhầm)","ghost danger",async()=>{ if(!confirm("Huỷ toàn bộ order bàn "+t.label+" ("+its.length+" món"+(ub.length?", chưa thu "+money(sumItems(ub)):"")+")?\nMón bị xoá, không tính tiền. Không hoàn tác được.")) return; await clearTable(S.tables[t.id]); closeSheet(); toast("Đã huỷ bàn "+t.label); }); acts.append(hb); }
   acts.append(warn);
   const mo=$("#oMore"); if(!mo) return; mo.innerHTML="";
   const a=el("div","acts");
