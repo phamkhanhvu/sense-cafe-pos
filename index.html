@@ -986,6 +986,20 @@ function seedUsageCard(today){
   if(diff!==0) l3.style.color="var(--danger)"; c.append(l3);
   return c;
 }
+function ticketSummaryCard(today){
+  const c=el("section","card"); c.append(el("h2",null,"Tổng phiếu hôm nay"));
+  const bills=Object.values(S.bills).filter(b=>!b.void&&b.day===today), agg={};
+  bills.forEach(b=>(b.lines||[]).forEach(l=>{ if(!/^phieu/.test(normVi(l.name))) return; const k=l.name; const a=agg[k]||(agg[k]={qty:0,rev:0}); a.qty+=l.qty||0; a.rev+=(l.price||0)*(l.qty||0); }));
+  const rows=Object.entries(agg).sort((x,y)=>y[1].qty-x[1].qty);
+  if(!rows.length){ c.append(el("div","small","Hôm nay chưa bán phiếu nào.")); return c; }
+  let tq=0, tr=0, adults=0, kids=0;
+  rows.forEach(([n,a])=>{ tq+=a.qty; tr+=a.rev; const k=normVi(n); if(k.includes("tre em")) kids+=a.qty; else if(!k.includes("them")) adults+=a.qty;
+    const r=el("div","ln"); r.append(el("span",null,n+" × "+a.qty), el("span","money",money(a.rev))); c.append(r); });
+  const t=el("div","ln"); t.style.fontWeight="700"; t.style.borderTop="1px solid var(--line, #ddd)"; t.style.paddingTop="6px"; t.style.marginTop="4px";
+  t.append(el("span",null,"Tổng: "+tq+" phiếu"), el("span","money",money(tr))); c.append(t);
+  c.append(el("div","small","Lượt khách theo phiếu: "+(adults+kids)+" ("+adults+" lớn, "+kids+" trẻ em; không tính phiếu nước thêm). Tiền phiếu tính theo giá gốc, chưa trừ giảm giá hoá đơn."));
+  return c;
+}
 function renderCash(v){
   const today=bizKey(), bills=Object.values(S.bills).filter(b=>b.day===today).sort((a,b)=>b.paidAt-a.paidAt);
   const valid=bills.filter(b=>!b.void), total=valid.reduce((s,b)=>s+b.total,0);
@@ -1055,7 +1069,7 @@ function renderCash(v){
     sc.append(el("div","small", "Ca "+hm(s.openedAt)+"–"+hm(s.closedAt)+" ("+s.openedBy+"): "+s.billCount+" HĐ, két "+money(s.countedCash)+(d===0?" · khớp":" · "+(d>0?"dư ":"thiếu ")+money(Math.abs(d)))+(s.note?" · "+s.note:"")));
     const b1=breakdownBox(s.openingBreakdown,"Tiền đầu ca đã đếm ("+money(s.openingCash)+")",false), b2=breakdownBox(s.closingBreakdown,"Tiền cuối ca đã đếm ("+money(s.countedCash)+")",false); if(b1) sc.append(b1); if(b2) sc.append(b2); });
   cards.append(sc);
-  cards.append(seedUsageCard(today));
+  { const col=el("div","stack"); col.style.gap="16px"; col.append(seedUsageCard(today), ticketSummaryCard(today)); cards.append(col); }
   // expense card
   const ec=el("section","card"); ec.append(el("h2",null,"Phiếu chi"));
   ec.append(el("div","small","Ghi các khoản chi bằng tiền trong két: mua đá, sữa, rau, ứng lương…"));
