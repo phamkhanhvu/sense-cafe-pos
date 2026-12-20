@@ -2828,7 +2828,7 @@ if(tvOn) document.body.classList.add("tv"), $("#btnTv").textContent="Thoát TV";
   db.collection("stock").onSnapshot(s=>{ S.stock=toMap(s); render(); }, onErr);
   db.collection("artists").onSnapshot(s=>{ S.artists=toMap(s); render(); }, ()=>{});
   db.collection("timesheets").where("out","==",null).onSnapshot(s=>{ S.timesheets=toMap(s); render(); }, onErr);
-  db.collection("menu").onSnapshot(s=>{ S.menu=toMap(s); render(); if(sheetKind==="order") renderPick(); seedMenu(); }, onErr);
+  db.collection("menu").onSnapshot(s=>{ S.menu=toMap(s); if(!S.menu.ly_be) S.menu.ly_be={id:"ly_be",cat:"Phiếu nước",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}; render(); if(sheetKind==="order") renderPick(); seedMenu(); }, onErr);
   db.collection("items").where("cleared","==",false).onSnapshot(s=>{ S.items=toMap(s); render(); }, onErr);
   let openSh={}, daySh={}; const mergeSh=()=>{ S.shifts={...daySh,...openSh}; render(); };
   db.collection("shifts").where("closedAt","==",null).onSnapshot(s=>{ openSh=toMap(s); mergeSh(); }, onErr);
