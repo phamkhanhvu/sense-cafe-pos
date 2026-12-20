@@ -727,7 +727,8 @@ async function seedMenu(){
     const cb=Object.values(S.menu).find(x=>norm(x.name).replace(/\s+/g," ")==="phieu nuoc + banh");
     if(cb && !(cb.optGroups||[]).includes("og_banh")) await quiet(put("menu",cb.id,{...cb,optGroups:[...(cb.optGroups||[]),"og_banh"]}));
   }
-  if(await window.__claim("seed_ly_be_1220") && !S.menu.ly_be) await quiet(put("menu","ly_be",{cat:"Khác",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}));
+  if(await window.__claim("seed_ly_be_1220") && !S.menu.ly_be) await quiet(put("menu","ly_be",{cat:"Phiếu nước",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}));
+  if(S.menu.ly_be && S.menu.ly_be.cat!=="Phiếu nước") await quiet(put("menu","ly_be",{...S.menu.ly_be,cat:"Phiếu nước"}));
   if(!(await window.__claim("seed_banh_hat_1118"))) return;
   const items=[["bn_classic","Bánh lưỡi mèo classic",30000,10],["bn_tratxanh","Bánh lưỡi mèo vị trà xanh",30000,11],["hat_19","Hạt",19000,12]];
   for(const [id,name,price,sort] of items) if(!S.menu[id]) await quiet(put("menu",id,{cat:"Bánh & hạt",name,price,station:"bar",available:true,sort,recipe:[],optGroups:[]}));
