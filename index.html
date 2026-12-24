@@ -734,8 +734,28 @@ async function applyPrices1224(){
       if(ch) await put("optgroups",g.id,{...g,choices}); }
     await window.__claim("gia_menu_1224_xong");
     toast("Đã cập nhật giá theo menu mới");
-  }catch(e){ price1224=false; setTimeout(applyPrices1224,30000); }
+  }catch(e){ price1224=false; setTimeout(runMenu1224,30000); }
 }
+/* Menu mới 24/12/2026: thêm Sữa mè đen, Sữa đậu đen vào các nhóm chọn nước (một lần, đứng ngay sau Sữa đậu đỏ). */
+let drinks1224=false;
+async function addDrinks1224(){
+  if(drinks1224||local||!canWrite||!db||!window.__claim) return;
+  const norm=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/[^a-z0-9]/g,"");
+  const has=(g,k)=>(g.choices||[]).some(c=>norm(c.name).includes(k));
+  if(!Object.values(S.optgroups).some(g=>has(g,"suadaudo"))) return; // chưa tải xong tuỳ chọn món
+  drinks1224=true;
+  try{
+    if((await db.doc("claims/them_mon_1224_xong").get()).exists) return;
+    for(const g of Object.values(S.optgroups).filter(g=>has(g,"suadaudo"))){
+      const ch=[...(g.choices||[])], i=ch.findIndex(c=>norm(c.name).includes("suadaudo")), hot=/\(nóng\)/i.test(ch[i].name)?" (nóng)":"";
+      const add=[["suameden","Sữa mè đen"],["suadauden","Sữa đậu đen"]].filter(([k])=>!has(g,k)).map(([,n])=>({name:n+hot,price:0}));
+      if(add.length){ ch.splice(i+1,0,...add); await put("optgroups",g.id,{...g,choices:ch}); } }
+    await window.__claim("them_mon_1224_xong");
+  }catch(e){ drinks1224=false; setTimeout(runMenu1224,30000); }
+}
+/* Chạy lần lượt (không song song) để hai bước không ghi đè nhau trên cùng một nhóm tuỳ chọn. */
+let mig1224=null;
+function runMenu1224(){ if(!mig1224) mig1224=(async()=>{ try{ await applyPrices1224(); await addDrinks1224(); }finally{ mig1224=null; } })(); return mig1224; }
 let seeded=false;
 async function seedMenu(){
   if(seeded||!me||!can("menu")) return; seeded=true;
@@ -2841,14 +2861,14 @@ if(tvOn) document.body.classList.add("tv"), $("#btnTv").textContent="Thoát TV";
   db.collection("prints").where("at",">=",Date.now()-3*864e5).onSnapshot(s=>{ S.prints=toMap(s); render(); }, ()=>{});
   db.collection("tables").onSnapshot(s=>{ S.tables=toMap(s); loaded.tables=true; render(); }, onErr);
   db.collection("staff").onSnapshot(s=>{ S.staff=toMap(s); loaded.staff=true; resolveMe(); render(); }, onErr);
-  db.collection("optgroups").onSnapshot(s=>{ S.optgroups=toMap(s); render(); applyPrices1224(); }, onErr);
+  db.collection("optgroups").onSnapshot(s=>{ S.optgroups=toMap(s); render(); runMenu1224(); }, onErr);
   db.collection("promos").onSnapshot(s=>{ S.promos=toMap(s); render(); }, onErr);
   db.collection("bank_tx").where("at",">=",Date.now()-2*864e5).onSnapshot(s=>{ S.bank=toMap(s); autoSettle(); if(sheetKind==="checkout"&&payUpd) payUpd(); else if(view==="caidat") render(); }, ()=>{});
   db.doc("config/sepay").onSnapshot(s=>{ S.sepay=s.exists?s.data():{}; if(view==="caidat") render(); }, ()=>{});
   db.collection("stock").onSnapshot(s=>{ S.stock=toMap(s); render(); }, onErr);
   db.collection("artists").onSnapshot(s=>{ S.artists=toMap(s); render(); }, ()=>{});
   db.collection("timesheets").where("out","==",null).onSnapshot(s=>{ S.timesheets=toMap(s); render(); }, onErr);
-  db.collection("menu").onSnapshot(s=>{ S.menu=toMap(s); if(!S.menu.ly_be) S.menu.ly_be={id:"ly_be",cat:"Phiếu nước",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}; render(); if(sheetKind==="order") renderPick(); seedMenu(); applyPrices1224(); }, onErr);
+  db.collection("menu").onSnapshot(s=>{ S.menu=toMap(s); if(!S.menu.ly_be) S.menu.ly_be={id:"ly_be",cat:"Phiếu nước",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}; render(); if(sheetKind==="order") renderPick(); seedMenu(); runMenu1224(); }, onErr);
   db.collection("items").where("cleared","==",false).onSnapshot(s=>{ S.items=toMap(s); render(); }, onErr);
   let openSh={}, daySh={}; const mergeSh=()=>{ S.shifts={...daySh,...openSh}; render(); };
   db.collection("shifts").where("closedAt","==",null).onSnapshot(s=>{ openSh=toMap(s); mergeSh(); }, onErr);

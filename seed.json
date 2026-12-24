@@ -216,6 +216,14 @@
      "price": 0
     },
     {
+     "name": "Sữa mè đen (nóng)",
+     "price": 0
+    },
+    {
+     "name": "Sữa đậu đen (nóng)",
+     "price": 0
+    },
+    {
      "name": "Trà gừng (nóng)",
      "price": 0
     },
@@ -302,6 +310,14 @@
    "choices": [
     {
      "name": "Sữa đậu đỏ (nóng)",
+     "price": 0
+    },
+    {
+     "name": "Sữa mè đen (nóng)",
+     "price": 0
+    },
+    {
+     "name": "Sữa đậu đen (nóng)",
      "price": 0
     },
     {
