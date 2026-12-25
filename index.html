@@ -425,7 +425,7 @@ const NEXT = {new:"making", making:"done", done:"served"};
 const STATIONS = {bar:"Pha chế", bep:"Bếp"};
 const METHODS = {cash:"Tiền mặt", transfer:"Chuyển khoản", card:"Thẻ"};
 const ROLES = {
-  quanly: {label:"Quản lý",       views:["ban","bep","nhac","menu","kho","khach","thuchi","lich","band","baocao","nhansu","caidat"], perms:["rota","order","pay","serve","void","voidBill","menu","soldout","shift","reports","settings","move","stock","stockIn","customers","music","shows","booking","hr","promo","discount","moveItem"]},
+  quanly: {label:"Quản lý",       views:["ban","bep","nhac","menu","kho","khach","thuchi","lich","band","baocao","nhansu","caidat"], perms:["rota","order","pay","serve","void","voidBill","menu","soldout","shift","reports","settings","move","stock","stockIn","customers","music","shows","booking","hr","promo","discount","moveItem","changeTicket"]},
   thungan:{label:"Thu ngân",      views:["ban","bep","nhac","menu","kho","khach","thuchi","lich","band"], perms:["order","pay","serve","void","soldout","shift","move","stockIn","customers","music","shows","booking"]},
   phucvu: {label:"Phục vụ",       views:["ban","bep","nhac","kho","thuchi","lich","band"], perms:["order","pay","serve","move","shift","stockIn","music","booking"]},
   bep:    {label:"Pha chế / Bếp", views:["bep","ban","menu","kho","lich","band"], perms:["serve","soldout","stockIn"]},
@@ -636,6 +636,49 @@ function openDrinkSwap(t,i){
     await quiet(put("items",i.id,{...i,opts,price})); closeSheet();
     const cur=S.tables[t.id]; if(cur&&cur.pay) await quiet(put("tables",t.id,{...cur,pay:null,changedAt:Date.now()}));
     toast("Đã đổi: "+optLabel(opts)+(price!==i.price?" · giá "+money(price):"")); };
+  const row=el("div","row"); row.append(saveB, btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false; draw();
+}
+/* Đổi phiếu (chỉ Quản lý): Phiếu nước <-> Phiếu nước + bánh. Giữ món nước và nóng/đá đã chọn, thêm hoặc bỏ loại bánh, tính lại giá theo menu hiện tại. */
+const TICKET_SWAP=["phieu nuoc","phieu nuoc + banh"];
+function ticketTargets(i){ const m=S.menu[i.menuId]; if(!m||!TICKET_SWAP.includes(normVi(m.name))) return [];
+  return Object.values(S.menu).filter(x=>x.id!==m.id&&x.available!==false&&TICKET_SWAP.includes(normVi(x.name))); }
+function openTicketSwap(t,i){
+  const targets=ticketTargets(i); if(!targets.length) return;
+  sheetKind="swap"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
+  sh.append(Object.assign(el("h3",null,"Đổi phiếu"),{id:"sheetTitle"}));
+  sh.append(el("div","small",i.qty+"× "+i.name+(i.opts?.length?" ("+optLabel(i.opts)+")":"")+" · bàn "+t.label));
+  const body=el("div","stack"); body.style.gap="10px"; sh.append(body);
+  let tm=targets[0], n=i.qty; const pick={}; const saveB=btn("","primary");
+  const asOpt=c=>({name:c.name,price:c.price||0,...(c.s?{s:c.s,a:c.a||0}:{})});
+  const has=g=>(i.opts||[]).filter(o=>g.choices.some(c=>c.name===o.name));
+  const plan=()=>{ const opts=[], need=[];
+    itemGroups(tm).forEach(g=>{ const kept=has(g);
+      if(kept.length) kept.forEach(o=>opts.push(asOpt(g.choices.find(c=>c.name===o.name))));
+      else if(!g.multi && g.required!==false){ if(pick[g.id]) opts.push(asOpt(pick[g.id])); else need.push(g); } });
+    return {opts,need,price:(tm.price||0)+opts.reduce((x,o)=>x+(o.price||0),0)}; };
+  function draw(){ body.innerHTML="";
+    const head=el("div","stack"); head.style.gap="3px"; head.append(el("span","small","Đổi sang"));
+    const tc=el("div","chips"); targets.forEach(x=>{ const b=btn(x.name+" · "+money(x.price||0),"chip",()=>{ tm=x; draw(); }); b.setAttribute("aria-pressed",String(x.id===tm.id)); tc.append(b); }); head.append(tc); body.append(head);
+    itemGroups(tm).filter(g=>!g.multi&&g.required!==false&&!has(g).length).forEach(g=>{ const line=el("div","stack"); line.style.gap="3px"; line.append(el("span","small",g.name)); const ch=el("div","chips");
+      g.choices.forEach(c=>{ const b=btn(c.name+(c.price?" +"+compact(c.price):""),"chip",()=>{ pick[g.id]=c; draw(); }); b.setAttribute("aria-pressed",String(pick[g.id]?.name===c.name)); ch.append(b); });
+      line.append(ch); body.append(line); });
+    if(i.qty>1){ const line=el("div","row"); line.style.alignItems="center"; line.append(el("span","small","Số phiếu đổi"));
+      const mi=btn("−","",()=>{ if(n>1){ n--; draw(); } }), pl=btn("+","",()=>{ if(n<i.qty){ n++; draw(); } }); const nb=el("strong",null,n+" / "+i.qty); nb.style.minWidth="52px"; nb.style.textAlign="center";
+      line.append(mi,nb,pl); body.append(line); }
+    const p=plan(); body.append(el("div","small","Giá mỗi phiếu: "+money(i.price)+" → "+money(p.price)+(n>1?" · "+n+" phiếu":"")));
+    saveB.disabled=!!p.need.length; saveB.textContent=p.need.length?"Chọn "+p.need[0].name.toLowerCase()+" trước":"Đổi "+(i.qty>1?n+" phiếu ":"")+"sang "+tm.name; }
+  saveB.onclick=async()=>{ const p=plan(); if(p.need.length) return;
+    const live=S.items[i.id]; if(!live||live.billed||live.cleared||live.qty!==i.qty||live.menuId!==i.menuId){ closeSheet(); toast("Món này vừa thay đổi. Mở lại bàn rồi đổi phiếu lần nữa."); return; }
+    const now=Date.now(), patch={menuId:tm.id,name:tm.name,cat:tm.cat||"",station:tm.station||i.station,opts:p.opts,price:p.price,changed:{from:i.name,fromPrice:i.price,by:me.name,at:now}};
+    let nid=null;
+    if(n>=i.qty) await quiet(put("items",i.id,{...i,...patch}));
+    else { const {id:_old,...rest}=i; nid=uid(); await quiet(put("items",i.id,{...i,qty:i.qty-n})); await quiet(put("items",nid,{...rest,...patch,qty:n})); }
+    const cur=S.tables[t.id];
+    if(cur){ const ip=cur.disc?.ip, copy=nid&&ip&&ip[i.id]!=null;
+      if(cur.pay||copy) await quiet(put("tables",t.id,{...cur,pay:null,...(copy?{disc:{...cur.disc,ip:{...ip,[nid]:ip[i.id]}}}:{}),changedAt:now})); }
+    closeSheet();
+    const added=p.opts.filter(o=>!(i.opts||[]).some(x=>x.name===o.name)).map(o=>o.name);
+    toast("Đã đổi "+n+" phiếu sang "+tm.name+" · "+money(p.price)+(added.length&&i.state!=="new"?" · nhớ báo quầy mang "+added.join(", ")+" ra":"")); };
   const row=el("div","row"); row.append(saveB, btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false; draw();
 }
 function openItemMove(t,i){
@@ -1642,6 +1685,7 @@ function refreshOrderSheet(){
       r.append(el("span","q",i.qty+"×"), n, stb, el("span","money",dsc?money(i.price*i.qty-dsc)+" (−"+money(dsc)+")":money(i.price*i.qty)), x, vr);
       cur.append(r);
       if(!i.billed && can("order") && drinkInfo(i)){ const sb=btn("Đổi món nước","ghost",()=>openDrinkSwap(S.tables[t.id],i)); sb.style.cssText="margin:-2px 6px 6px 28px;font-size:13px"; cur.append(sb); }
+      if(!i.billed && can("changeTicket") && ticketTargets(i).length){ const tb=btn("Đổi phiếu","ghost",()=>openTicketSwap(S.tables[t.id],i)); tb.style.cssText="margin:-2px 6px 6px 28px;font-size:13px"; cur.append(tb); }
       if(!i.billed && can("moveItem")){ const mb=btn("Chuyển món sang bàn khác","ghost",()=>openItemMove(S.tables[t.id],i)); mb.style.cssText="margin:-2px 0 6px 28px;font-size:13px"; cur.append(mb); }
       if(!i.billed && can("discount")){ const dr2=el("div","row"); dr2.style.cssText="margin:-2px 0 6px 28px;gap:6px"; dr2.append(el("span","small","Giảm món:"));
         [10,20].forEach(p=>{ const b=btn("−"+p+"%","chip",()=>setItemDisc(t.id,i.id,p)); b.setAttribute("aria-pressed",String(((t.disc||{}).ip||{})[i.id]===p)); dr2.append(b); });
