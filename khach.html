@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFC93C">
+<title>Sense Coffee & Acoustic – Điểm tích luỹ và lịch diễn</title>
+<meta name="description" content="Xem điểm tích luỹ của bạn và lịch diễn acoustic 7 ngày tới tại Sense Coffee & Acoustic, 304 Hai Bà Trưng, Đà Lạt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Trang khách của Sense Coffee & Acoustic: cùng bảng màu và chữ với sensegroup.vn/sensecafe.
+   Máy chủ (sense.js trong repo hiephoi-hoa-festival) phát file này ở /sensecafe/diem/, kèm hai địa chỉ dữ liệu: lich.json và tra. */
+:root{--kem:#FFF8EF;--cham:#1B1340;--cham-nhat:#453E5E;--vang:#FFC93C;--hong:#E0218A;--ke:rgba(27,19,64,.16)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--kem);color:var(--cham);font-family:'Be Vietnam Pro','Segoe UI',Arial,sans-serif;font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
+a{color:inherit}
+h1,h2{font-family:'Playfair Display',Georgia,serif;font-weight:500;margin:0}
+.w{max-width:560px;margin:0 auto;padding:0 20px}
+:focus-visible{outline:3px solid var(--hong);outline-offset:2px}
+
+.top{border-bottom:1px solid var(--ke)}
+.top .w{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;padding-bottom:14px}
+.ten{font-family:'Playfair Display',Georgia,serif;font-weight:600;font-size:19px;text-decoration:none}
+.top a.menu{font-size:14px;font-weight:500;padding:8px 0}
+
+.toinay{background:var(--vang)}
+.toinay .w{padding-top:30px;padding-bottom:34px}
+.toinay h1{font-size:clamp(34px,10vw,48px);line-height:1.08}
+.toinay p{margin:14px 0 0;font-size:18px}
+.doi{margin:18px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:baseline}
+.doi dt{font-size:14px;font-weight:500;color:#2E2750}
+.doi dd{margin:0;font-size:19px;font-weight:600;line-height:1.35}
+.toinay .gio{margin-top:16px;font-size:16px}
+
+.khoi .w{padding-top:34px;padding-bottom:34px}
+.khoi + .khoi .w{border-top:1px solid var(--ke)}
+.khoi h2{font-size:28px;line-height:1.15}
+.khoi p{margin:10px 0 0;color:var(--cham-nhat)}
+
+.tra{margin-top:18px;display:flex;flex-wrap:wrap;gap:10px}
+.tra label{flex:1 0 100%;font-size:15px;font-weight:500}
+.tra input{flex:1 1 180px;min-width:0;height:54px;padding:0 16px;border:1.5px solid rgba(27,19,64,.5);border-radius:12px;background:#fff;color:var(--cham);font:500 18px/1 'Be Vietnam Pro','Segoe UI',Arial,sans-serif}
+.nut{height:54px;padding:0 26px;border:0;border-radius:999px;background:var(--cham);color:#fff;font:600 16px/1 'Be Vietnam Pro','Segoe UI',Arial,sans-serif;cursor:pointer}
+.nut[disabled]{opacity:.55;cursor:default}
+.nut.phu{background:none;color:var(--cham);border:1px solid rgba(27,19,64,.5);height:44px;padding:0 18px;font-weight:500;font-size:15px}
+.loi{margin:10px 0 0;color:#A3123F;font-weight:500}
+.diem{margin-top:18px}
+.diem .so{font-family:'Playfair Display',Georgia,serif;font-weight:600;font-size:76px;line-height:1;color:var(--hong)}
+.diem .dv{font-size:22px;font-weight:500;margin-left:8px}
+.diem .doi-duoc{margin:10px 0 16px;color:var(--cham);font-size:17px}
+.diem.hien{animation:len .28s ease-out}
+@keyframes len{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.diem.hien{animation:none}}
+
+.lich{list-style:none;margin:18px 0 0;padding:0;border-top:2px solid var(--cham)}
+.lich li{display:grid;grid-template-columns:112px 1fr;gap:6px 16px;padding:16px 0;border-bottom:1px solid var(--ke)}
+.lich .thu{font-weight:600}
+.lich .ngay{display:block;color:var(--cham-nhat);font-size:14px}
+.lich .ai{font-weight:500}
+.lich .phu{display:block;color:var(--cham-nhat);font-size:14px;font-weight:400}
+.lich .nghi{color:var(--cham-nhat)}
+
+.chan .w{padding-top:22px;padding-bottom:36px;border-top:1px solid var(--ke);font-size:15px;color:var(--cham-nhat)}
+.chan p{margin:0 0 6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="w">
+  <a class="ten" href="/sensecafe/">Sense Coffee &amp; Acoustic</a>
+  <a class="menu" href="/sensecafe/">Xem thực đơn</a>
+</div></header>
+
+<main>
+<section class="toinay" aria-labelledby="tnTitle"><div class="w">
+  <h1 id="tnTitle">Tối nay ở Sense</h1>
+  <div id="tn"><p>Đang tải lịch diễn…</p></div>
+</div></section>
+
+<section class="khoi" id="khoiDiem" aria-labelledby="dTitle"><div class="w">
+  <h2 id="dTitle">Điểm của bạn</h2>
+  <form class="tra" id="fTra" novalidate>
+    <label for="sdt">Số điện thoại bạn đã đọc cho nhân viên</label>
+    <input id="sdt" name="sdt" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="09xx xxx xxx" aria-describedby="loi">
+    <button class="nut" id="bTra" type="submit">Xem điểm</button>
+  </form>
+  <p class="loi" id="loi" role="alert" hidden></p>
+  <div class="diem" id="kq" aria-live="polite" hidden></div>
+  <p id="luat"></p>
+  <p>Trang chỉ hiện số điểm của số điện thoại bạn nhập, không hiện tên hay lịch sử mua.</p>
+</div></section>
+
+<section class="khoi" aria-labelledby="lTitle"><div class="w">
+  <h2 id="lTitle">Những ngày tới</h2>
+  <ul class="lich" id="lich"></ul>
+</div></section>
+</main>
+
+<footer class="chan"><div class="w">
+  <p id="diaChi">304 Hai Bà Trưng, Đà Lạt</p>
+  <p>Đặt bàn: <a id="goi" href="tel:0912097502">0912 097 502</a></p>
+</div></footer>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){ return document.getElementById(id); };
+  var el=function(tag,cls,text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
+  var tien=function(n){ return String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,".")+"đ"; };
+  var THU=["Chủ nhật","Thứ hai","Thứ ba","Thứ tư","Thứ năm","Thứ sáu","Thứ bảy"];
+  var ngay=function(k){ var d=new Date(k+"T00:00:00Z"); return {thu:THU[d.getUTCDay()], so:d.getUTCDate()+"/"+(d.getUTCMonth()+1)}; };
+  var KEY="sense_sdt", loy=null;
+  var nho={ get:function(){ try{ return localStorage.getItem(KEY)||""; }catch(e){ return ""; } }, set:function(v){ try{ if(v) localStorage.setItem(KEY,v); else localStorage.removeItem(KEY); }catch(e){} } };
+  var chuan=function(p){ var d=String(p||"").replace(/\D/g,""); if(d.indexOf("84")===0 && d.length>=11) d="0"+d.slice(2); return d; };
+
+  /* ---- lịch diễn ---- */
+  // Một ngày thành các dòng chữ: ai hát, ai đệm, giờ diễn, vé. "x" là một phần tử của schedule trong lich.json.
+  function dong(x){
+    var out={chinh:[],phu:[]};
+    if(x.off){ out.nghi="Band nghỉ diễn"; return out; }
+    if(x.voice && x.voice.length) out.chinh.push(["Hát",x.voice.join(", ")]);
+    if(x.guitar && x.guitar.length) out.chinh.push(["Guitar",x.guitar.join(", ")]);
+    if(x.cajon && x.cajon.length) out.chinh.push(["Cajon",x.cajon.join(", ")]);
+    if(x.other && x.other.length) out.chinh.push(["Cùng diễn",x.other.join(", ")]);
+    var s=x.show;
+    if(s){
+      if(s.artist && !out.chinh.length) out.chinh.push(["Đêm nhạc",s.artist]);
+      if(s.start) out.phu.push(s.end?("Diễn từ "+s.start+" đến "+s.end):("Bắt đầu lúc "+s.start));
+      if(s.cover) out.phu.push("Vé vào cửa "+tien(s.cover)+" mỗi khách");
+      if(s.minSpend) out.phu.push("Gọi tối thiểu "+tien(s.minSpend)+" mỗi khách");
+    }
+    if(!out.chinh.length && x.live) out.co="Có band diễn";
+    return out;
+  }
+  function veToiNay(x){
+    var box=$("tn"); box.textContent="";
+    var d=dong(x||{});
+    if(d.nghi){ box.append(el("p",null,"Tối nay band nghỉ diễn.")); return; }
+    if(d.chinh.length){ var dl=el("dl","doi"); d.chinh.forEach(function(r){ dl.append(el("dt",null,r[0]), el("dd",null,r[1])); }); box.append(dl); }
+    else box.append(el("p",null,d.co?"Tối nay có band diễn.":"Lịch tối nay chưa được cập nhật."));
+    if(d.phu.length){ var g=el("div","gio"); d.phu.forEach(function(t){ g.append(el("div",null,t)); }); box.append(g); }
+  }
+  function veLich(list){
+    var ul=$("lich"); ul.textContent="";
+    list.forEach(function(x){
+      var n=ngay(x.day), li=el("li"), a=el("div"), b=el("div"), d=dong(x);
+      a.append(el("span","thu",n.thu), el("span","ngay",n.so));
+      if(d.nghi) b.append(el("span","nghi",d.nghi));
+      else if(d.chinh.length) d.chinh.forEach(function(r){ b.append(el("div","ai",r[0]+": "+r[1])); });
+      else b.append(el("span",d.co?"ai":"nghi",d.co||"Chưa có lịch"));
+      d.phu.forEach(function(t){ b.append(el("span","phu",t)); });
+      li.append(a,b); ul.append(li);
+    });
+  }
+  function veLuat(){
+    var p=$("luat");
+    p.textContent="Mỗi "+tien(loy.earn)+" trên hoá đơn được 1 điểm"+(loy.value>0?", mỗi điểm trừ được "+tien(loy.value)+" vào hoá đơn sau":"")+". Đọc số điện thoại cho nhân viên lúc tính tiền để được cộng điểm.";
+  }
+  fetch("lich.json",{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(d){
+    var s=d.schedule||[];
+    veToiNay(s[0]); veLich(s.slice(1));
+    if(d.cafe){ if(d.cafe.address) $("diaChi").textContent=d.cafe.address; if(d.cafe.phone){ var g=$("goi"); g.textContent=d.cafe.phone; g.href="tel:"+d.cafe.phone.replace(/[^\d+]/g,""); } }
+    loy=d.loyalty||{on:false};
+    if(!loy.on){ $("khoiDiem").hidden=true; return; }
+    veLuat();
+    var cu=nho.get(); if(cu){ $("sdt").value=cu; tra(cu,true); }
+  }).catch(function(){
+    $("tn").textContent=""; $("tn").append(el("p",null,"Không tải được lịch diễn. Tải lại trang để thử lần nữa."));
+    $("lich").textContent=""; $("lich").append(el("li",null,"Không tải được lịch diễn."));
+  });
+
+  /* ---- xem điểm ---- */
+  function baoLoi(t){ var e=$("loi"); e.textContent=t||""; e.hidden=!t; }
+  function tra(raw, tuDong){
+    var k=chuan(raw);
+    if(!/^0\d{8,10}$/.test(k)){ baoLoi("Số điện thoại chưa đúng. Nhập đủ 10 số, bắt đầu bằng số 0."); $("sdt").focus(); return; }
+    baoLoi(""); var b=$("bTra"); b.disabled=true; b.textContent="Đang xem…";
+    fetch("tra",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:k})}).then(function(r){ return r.json().then(function(j){ return {st:r.status,j:j}; }); }).then(function(x){
+      if(x.st===429){ baoLoi("Bạn đã xem nhiều lần liên tiếp. Thử lại sau 10 phút."); return; }
+      if(!x.j || !x.j.ok){ if(x.j && x.j.error==="off"){ $("khoiDiem").hidden=true; return; } baoLoi(x.j && x.j.error==="phone"?"Số điện thoại chưa đúng. Nhập đủ 10 số, bắt đầu bằng số 0.":"Chưa xem được điểm. Thử lại sau ít phút."); return; }
+      nho.set(k); hienDiem(k,x.j.points||0,x.j.value||0);
+    }).catch(function(){ if(!tuDong) baoLoi("Không kết nối được. Kiểm tra mạng rồi thử lại."); }).then(function(){ b.disabled=false; b.textContent="Xem điểm"; });
+  }
+  function hienDiem(k,pts,val){
+    var box=$("kq"); box.textContent=""; box.classList.remove("hien");
+    var che=k.slice(0,3)+" *** "+k.slice(-3);
+    if(pts>0){
+      var h=el("div"); h.append(el("span","so",String(pts)), el("span","dv","điểm")); box.append(h);
+      box.append(el("p","doi-duoc","Số "+che+(val>0?" đổi được "+tien(val)+", trừ thẳng vào hoá đơn khi tính tiền.":" đang có "+pts+" điểm.")));
+    } else {
+      box.append(el("p","doi-duoc","Số "+che+" chưa có điểm. Đọc số này cho nhân viên lúc tính tiền để bắt đầu tích điểm."));
+    }
+    var doi=el("button","nut phu","Xem số khác"); doi.type="button";
+    doi.onclick=function(){ nho.set(""); box.hidden=true; $("fTra").hidden=false; $("sdt").value=""; $("sdt").focus(); };
+    box.append(doi);
+    $("fTra").hidden=true; box.hidden=false; void box.offsetWidth; box.classList.add("hien");
+  }
+  $("fTra").addEventListener("submit",function(e){ e.preventDefault(); tra($("sdt").value,false); });
+})();
+</script>
+</body>
+</html>

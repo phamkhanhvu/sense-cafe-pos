@@ -488,12 +488,12 @@ function vietqr(amount, desc){
   const d=ascii(desc).slice(0,25); if(d) s+=tlv("62",tlv("08",d));
   s+="6304"; return s+crc16(s);
 }
-function qrSvg(text){
+function qrSvg(text, label){
   if(typeof qrcode!=="function") return null;
   const q=qrcode(0,"M"); q.addData(text); q.make();
   const n=q.getModuleCount(), m=2; let p="";
   for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) p+=`M${c+m} ${r+m}h1v1h-1z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges" role="img" aria-label="Mã QR chuyển khoản"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges" role="img" aria-label="${label||"Mã QR chuyển khoản"}"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
 }
 const bankName = () => (BANKS.find(b=>b[0]===S.cafe.bankBin)||[])[1]||"";
 
@@ -1780,6 +1780,8 @@ const cogsOf = use => Object.entries(use||{}).reduce((s,[k,v])=>s+v*(S.stock[k]?
 const recipeCost = m => (m.recipe||[]).reduce((s,r)=>s+(r.a||0)*(S.stock[r.s]?.cost||0),0);
 const stockLow = s => (s.min||0)>0 && (s.qty||0)<=s.min;
 const lowFor = m => (m.recipe||[]).some(r=>S.stock[r.s] && (S.stock[r.s].qty||0) < (r.a||0));
+/* Trang cho khách tự xem điểm và lịch diễn (file khach.html, máy chủ phát ở địa chỉ này). Mã QR của nó in ở cuối hoá đơn. */
+const CUSTOMER_URL="https://sensegroup.vn/sensecafe/diem";
 const loyOn = () => S.cafe.loyOn!==false;
 const loyEarn = () => S.cafe.loyEarn||10000;
 const loyValue = () => S.cafe.loyValue ?? 1000;
@@ -1856,10 +1858,12 @@ function receiptHtml(b, draft){
   const disc=[...(b.promos||[]).map(p=>["KM: "+p.name,p.amount]), ...(b.manualDiscount?[["Giảm giá",b.manualDiscount]]:[]), ...(b.pointsAmt?[["Đổi "+b.pointsUsed+" điểm",b.pointsAmt]]:[])];
   if(!disc.length && b.discount) disc.push(["Giảm giá",b.discount]);
   const ph=b.customer?.phone ? b.customer.phone.slice(0,3)+"****"+b.customer.phone.slice(-3) : "";
+  const cq = (!local && c.billQr!==false) ? qrSvg(CUSTOMER_URL,"Mã QR xem điểm và lịch diễn") : "";
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><style>
 @page{size:58mm auto;margin:0}*{box-sizing:border-box}html{height:auto;margin:0;padding:0}body{font-family:Arial,"Helvetica Neue",sans-serif;font-size:11.5px;line-height:1.25;width:43mm;height:auto;margin:0 0 0 2mm;padding:1mm 0 3mm;color:#000;background:#fff}
 .c{text-align:center}.r{text-align:right}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}small{font-size:10px}
 .hr{border-top:1px dashed #000;margin:3px 0}.big td{font-size:14px;font-weight:bold;padding-top:3px}.qr{width:34mm;height:34mm;display:block;margin:3px auto 1px}.tag{display:inline-block;border:1px solid #000;padding:1px 6px;font-weight:bold}
+.cq{display:flex;align-items:center;gap:2mm;margin:2px 0}.cq .i{width:17mm;height:17mm;flex:none}.cq svg{display:block;width:100%;height:100%}
 @media screen{body{padding:12px 0;box-shadow:0 0 0 1px #ddd}}</style></head><body>
 <img src="${LOGO_PRINT}" alt="${esc(c.name||"Sense coffee & acoustic")}" style="display:block;width:40mm;margin:0 auto 1mm">
 ${c.address?`<div class="c">${esc(c.address)}</div>`:""}${c.phone?`<div class="c">ĐT: ${esc(c.phone)}</div>`:""}
@@ -1875,6 +1879,7 @@ ${disc.map(([n,a])=>`<tr><td>${esc(n)}</td><td class="r">-${money(a)}</td></tr>`
 ${draft?"":`<tr><td>${esc(METHODS[b.method])}</td><td class="r">${b.given?money(b.given):""}</td></tr>${b.given&&b.given>=b.total?`<tr><td>Tiền thối</td><td class="r">${money(b.given-b.total)}</td></tr>`:""}`}
 ${!draft&&b.pointsEarned?`<tr><td>Điểm tích luỹ</td><td class="r">+${b.pointsEarned}</td></tr>`:""}</table>
 ${qr?`<div class="hr"></div><div class="c">${draft?"Chuyển khoản: quét mã này (tự xác nhận)<br>Tiền mặt: đưa nhân viên mang ra quầy":"Quét mã để chuyển khoản"}</div><div class="qr">${qr}</div><div class="c">${esc(bankName())} · ${esc(c.bankAcc)}<br>${esc(c.bankOwner||"")}</div>`:""}
+${cq?`<div class="hr"></div><div class="cq"><div class="i">${cq}</div><div><b>${loyOn()?"Xem điểm và lịch diễn":"Xem lịch diễn"}</b><br>Quét bằng camera điện thoại${qr?"<br><small>(mã này không dùng để chuyển khoản)</small>":""}</div></div>`:""}
 <div class="hr"></div>
 ${c.wifi?`<div class="c">Wi-Fi: ${esc(c.wifi)}</div>`:""}
 <div class="c">${esc(c.footer||"Cảm ơn quý khách, hẹn gặp lại!")}</div>
@@ -2728,9 +2733,12 @@ function renderCustomers(v){
   if(can("settings")){ const c=el("section","card"); c.append(el("h2",null,"Tích điểm"));
     const on=el("select"); on.id="lyOn"; on.append(new Option("Đang bật","1"), new Option("Tắt","0")); on.value=loyOn()?"1":"0";
     const er=inp("lyEarn","10000",loyEarn(),"numeric"), vl=inp("lyVal","1000",loyValue(),"numeric");
-    const f=el("div","fields"); f.append(field("Trạng thái",on), field("Tiêu bao nhiêu đồng được 1 điểm",er), field("1 điểm trừ được (đ)",vl)); c.append(f);
+    const bq=el("select"); bq.id="lyBq"; bq.append(new Option("In ở cuối hoá đơn","1"), new Option("Không in","0")); bq.value=S.cafe.billQr!==false?"1":"0";
+    const pb=el("select"); pb.id="lyPb"; pb.append(new Option("Hiện tên người diễn","1"), new Option("Chỉ ghi \"Có band diễn\"","0")); pb.value=S.cafe.pubBand!==false?"1":"0";
+    const f=el("div","fields"); f.append(field("Trạng thái",on), field("Tiêu bao nhiêu đồng được 1 điểm",er), field("1 điểm trừ được (đ)",vl), field("Mã QR trang khách",bq), field("Lịch diễn trên trang khách",pb)); c.append(f);
+    { const lk=el("div","small"), a=el("a",null,"sensegroup.vn/sensecafe/diem"); a.href=CUSTOMER_URL; a.target="_blank"; a.rel="noopener"; lk.append("Trang khách tự xem điểm và lịch diễn 7 ngày tới: ", a, ". Khách nhập số điện thoại, trang chỉ hiện số điểm."); c.append(lk); }
     const ex=el("div","small"); const exu=()=>{ const e=Math.max(1000,num(er.value)), val=num(vl.value); ex.textContent="Khách tiêu 100.000đ được "+Math.floor(100000/e)+" điểm, đổi được "+money(Math.floor(100000/e)*val)+" (hoàn "+(Math.round(val/e*1000)/10)+"%)."; }; er.oninput=exu; vl.oninput=exu; exu();
-    c.append(ex, btn("Lưu cài đặt","primary",()=>{ putCafe({loyOn:on.value==="1", loyEarn:Math.max(1000,num(er.value)), loyValue:num(vl.value)}); toast("Đã lưu cài đặt tích điểm"); }));
+    c.append(ex, btn("Lưu cài đặt","primary",()=>{ putCafe({loyOn:on.value==="1", loyEarn:Math.max(1000,num(er.value)), loyValue:num(vl.value), billQr:bq.value==="1", pubBand:pb.value==="1"}); toast("Đã lưu cài đặt tích điểm"); }));
     cards.append(c); }
   if(CU.list===null && !CU.loading) loadCustomers();
   const all=mergeCustomers();
