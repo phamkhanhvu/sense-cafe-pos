@@ -114,6 +114,8 @@ h1,h2{font-family:'Playfair Display',Georgia,serif;font-weight:500;margin:0}
   var THU=["Chủ nhật","Thứ hai","Thứ ba","Thứ tư","Thứ năm","Thứ sáu","Thứ bảy"];
   var ngay=function(k){ var d=new Date(k+"T00:00:00Z"); return {thu:THU[d.getUTCDay()], so:d.getUTCDate()+"/"+(d.getUTCMonth()+1)}; };
   var KEY="sense_sdt", loy=null;
+  // Trang này chạy ở hai địa chỉ: sensegroup.vn/sensecafe/diem và acoustic.sensegroup.vn/diem. Ở địa chỉ riêng của quán, tên quán dẫn về trang chủ quán.
+  if(/^acoustic\./.test(location.hostname)){ var ten=document.querySelector(".ten"); if(ten) ten.href="/"; }
   var nho={ get:function(){ try{ return localStorage.getItem(KEY)||""; }catch(e){ return ""; } }, set:function(v){ try{ if(v) localStorage.setItem(KEY,v); else localStorage.removeItem(KEY); }catch(e){} } };
   var chuan=function(p){ var d=String(p||"").replace(/\D/g,""); if(d.indexOf("84")===0 && d.length>=11) d="0"+d.slice(2); return d; };
 
