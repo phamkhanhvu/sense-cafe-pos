@@ -51,6 +51,7 @@
     onSnapshot(cb,err){ return addSub(this.col,()=>this.get(),cb,err); }
   }
   window.__claim=async id=>{ try{ const r=await call({op:"claim",col:"claims",id}); return !!r.won; }catch(e){ return false; } };
+  window.__claim2=async id=>!!(await call({op:"claim",col:"claims",id})).won;   /* như __claim nhưng mất mạng thì báo lỗi, không trả về false */
   const db={
     collection:c=>new Query(c),
     doc:p=>{ const [c,i]=p.split("/"); return new DocRef(c,i); }
@@ -772,7 +773,7 @@ async function cashReceived(t){
   if(!can("pay")||!t.pay) return;
   const its=unbilled(t.id), c=billCalc(its,S.tables[t.id]||t);
   if(!its.length||c.total!==t.pay.total){ toast("Bàn đã thay đổi so với hoá đơn đã in. Bấm Tính tiền để thu lại."); return; }
-  const b=await checkout(t,its,c,"cash",c.total,null); showPaid(b);
+  const b=await checkout(t,its,c,"cash",c.total,null); if(b) showPaid(b);
 }
 async function transferReceived(t){
   if(!can("pay")) return;
@@ -780,7 +781,7 @@ async function transferReceived(t){
   const c=billCalc(its,t);
   if(t.pay&&c.total!==t.pay.total){ toast("Bàn đã thay đổi so với hoá đơn đã in. In lại hoá đơn rồi thu lại."); return; }
   if(!confirm("Xác nhận Bàn "+t.label+" đã chuyển khoản "+money(c.total)+"?\nChỉ bấm khi tiền đã vào tài khoản.")) return;
-  const b=await checkout(t,its,c,"transfer",null,null); showPaid(b);
+  const b=await checkout(t,its,c,"transfer",null,null); if(b) showPaid(b);
 }
 const settling=new Set();
 async function autoSettle(){
@@ -1854,26 +1855,85 @@ async function addDirect(t, name, cat, price, qty){
   await quiet(put("items",uid(),{tableId:t.id,tableLabel:t.label,menuId:"",name,cat,price,qty,opts:[],note:"",station:"none",state:"served",servedAt:now,at:now,day:bizKey(),batch:uid(),by:me.name,billed:false,cleared:false}));
   const cur=S.tables[t.id]; if(cur && cur.status==="open") await quiet(put("tables",t.id,{...cur,status:"serve",changedAt:now}));
 }
+/* Một lần thu tiền chỉ được ra một hoá đơn (26/12/2026 bàn 3+ từng ra 5 hoá đơn vì nút thu tiền bị bấm lại lúc máy còn đang ghi):
+   - đang ghi hoá đơn cho bàn nào thì các lần bấm thêm trên cùng máy bị bỏ qua;
+   - mã hoá đơn suy ra từ đúng các món được tính tiền, nên có ghi lại (bấm lại, hai máy cùng bấm) thì vẫn là một hoá đơn;
+   - trừ kho và cộng điểm chỉ làm một lần, máy nào giành được quyền trên máy chủ thì làm. */
+const paying=new Set();
+function hash53(str){ let h1=0xdeadbeef, h2=0x41c6ce57;
+  for(let i=0,ch;i<str.length;i++){ ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+const billIdOf = its => "p"+hash53(its.map(i=>i.id).sort().join(","));
 async function checkout(t, its, c, method, given, cust){
-  const now=Date.now(), d=new Date(now), sh=currentShift();
-  const use=useOf(its), cogs=Math.round(cogsOf(use));
-  const earned = cust && loyOn() && loyEarn()>0 ? Math.floor(c.total/loyEarn()) : 0;
-  const bill={code:billCode(d), tableLabel:t.label, guests:t.guests||null,
-    lines:its.map(i=>({name:i.name,opt:optLabel(i.opts),qty:i.qty,price:i.price,cat:i.cat||"",menuId:i.menuId||""})),
-    subtotal:c.s, promos:c.promos, promoDiscount:c.promoAmt, manualDiscount:c.manual, pointsUsed:c.pts, pointsAmt:c.ptsAmt,
-    discount:c.promoAmt+c.manual+c.ptsAmt, total:c.total, method, given:given||null, cogs, use,
-    customer: cust?{phone:cust.phone,name:cust.name||""}:null, pointsEarned:earned,
-    printRef:t.pay?.ref||null, paidAt:now, day:bizKey(d), hour:d.getHours(), by:me.name, byId:me.id, shiftId:sh?sh.id:null, void:false};
-  const id=uid();
-  await quiet(put("bills", id, bill));
-  if(bill.printRef && S.prints[bill.printRef]) await quiet(put("prints",bill.printRef,{...S.prints[bill.printRef],billId:id,paidAt:now}));
-  await Promise.all(its.map(i=>quiet(put("items", i.id, {...i, billed:true}))));
-  await applyStock(use, -1);
-  if(cust) await applyLoyalty(cust, earned-(c.pts||0), c.total, 1);
-  const all=tableItems(t.id), cur=S.tables[t.id];
-  if(all.every(x=>x.billed)) await clearTable(cur);
-  if(S.display?.active) putDisplay({active:false});
-  return {...bill, id};
+  if(!its.length || paying.has(t.id)) return null;
+  paying.add(t.id);
+  try{
+    const now=Date.now(), d=new Date(now), sh=currentShift();
+    const use=useOf(its), cogs=Math.round(cogsOf(use));
+    const earned = cust && loyOn() && loyEarn()>0 ? Math.floor(c.total/loyEarn()) : 0;
+    const bill={code:billCode(d), tableLabel:t.label, guests:t.guests||null,
+      lines:its.map(i=>({name:i.name,opt:optLabel(i.opts),qty:i.qty,price:i.price,cat:i.cat||"",menuId:i.menuId||""})),
+      subtotal:c.s, promos:c.promos, promoDiscount:c.promoAmt, manualDiscount:c.manual, pointsUsed:c.pts, pointsAmt:c.ptsAmt,
+      discount:c.promoAmt+c.manual+c.ptsAmt, total:c.total, method, given:given||null, cogs, use,
+      customer: cust?{phone:cust.phone,name:cust.name||""}:null, pointsEarned:earned,
+      printRef:t.pay?.ref||null, paidAt:now, day:bizKey(d), hour:d.getHours(), by:me.name, byId:me.id, shiftId:sh?sh.id:null, void:false};
+    const id=billIdOf(its);
+    /* first = máy này là máy đầu tiên ghi lần thu tiền này. Mất mạng lúc hỏi thì cứ coi là đầu tiên để không chặn việc thu tiền. */
+    let first=true; if(!local && window.__claim2){ try{ first=await window.__claim2("pay_"+id); }catch(e){} }
+    await quiet(put("bills", id, bill));
+    if(bill.printRef && S.prints[bill.printRef]) await quiet(put("prints",bill.printRef,{...S.prints[bill.printRef],billId:id,paidAt:now}));
+    await Promise.all(its.map(i=>quiet(put("items", i.id, {...i, billed:true}))));
+    if(first){ await applyStock(use, -1);
+      if(cust) await applyLoyalty(cust, earned-(c.pts||0), c.total, 1); }
+    const all=tableItems(t.id), cur=S.tables[t.id];
+    if(all.every(x=>x.billed)) await clearTable(cur);
+    if(S.display?.active) putDisplay({active:false});
+    return {...bill, id};
+  } finally { paying.delete(t.id); }
+}
+/* Sửa một lần (yêu cầu ngày 26/12/2026): lúc 21:31 bàn 3+ bị ghi 5 hoá đơn tiền mặt cho một lần thu 540.000đ.
+   Giữ 1 hoá đơn 540.000đ; các hoá đơn còn lại được đánh dấu huỷ như nút "Huỷ hoá đơn" (hoàn kho, hoàn điểm, không xoá hẳn);
+   nếu ca đã đóng thì trừ phần ghi trùng khỏi số tiền mặt và số hoá đơn đã chốt của ca.
+   Chỉ một máy làm việc này (máy đầu tiên mở POS sau khi cập nhật), làm xong thì các máy khác bỏ qua. Bỏ đoạn này được sau ngày 10/01/2027. */
+let fix1226=null;
+function fixDup1226(){
+  if(fix1226||local||!canWrite||!db||!window.__claim2||Date.now()>Date.parse("2027-01-10T00:00:00+07:00")) return;
+  const again=ms=>setTimeout(()=>{ fix1226=null; fixDup1226(); }, ms);
+  fix1226=(async()=>{
+    try{
+      const DONE="fix_ban3plus_1226";
+      if((await db.doc("claims/"+DONE).get()).exists) return;
+      const A=Date.parse("2026-12-26T21:30:00+07:00"), B=Date.parse("2026-12-26T21:33:00+07:00"), OK=540000, WHY="Ghi trùng: bàn 3+ chỉ thu một lần "+money(OK)+" lúc 21:31";
+      const all=(await fetchRange("bills","paidAt",A,B)).filter(b=>b.method==="cash" && fpKey(b.tableLabel)==="3+").sort((x,y)=>x.paidAt-y.paidAt);
+      const live=all.filter(b=>!b.void), before=all.filter(b=>b.void && b.voidBy==="Hệ thống" && b.voidReason===WHY);   /* before: phần đã huỷ dở nếu lần chạy trước bị ngắt giữa chừng */
+      if(!live.some(b=>b.total===OK)) return;   /* không thấy hoá đơn 540.000đ nào: không đụng vào, để người xem lại */
+      if(live.length>1 || before.length){
+        if(!await window.__claim2(DONE+"_run_"+Math.floor(Date.now()/300000))){ again(360000); return; }   /* máy khác đang sửa */
+        const save=async(col,id,obj)=>{ const {id:_d,...body}=obj; if(S[col]&&S[col][id]) S[col][id]={...body,id}; await db.collection(col).doc(id).set(body); };
+        /* giữ hoá đơn mà phiếu in của bàn đang trỏ tới, không có thì giữ hoá đơn 540.000đ ghi sớm nhất */
+        let keep=null; const ref=(live.find(b=>b.printRef)||{}).printRef; let pr=null;
+        if(ref){ const g=await db.doc("prints/"+ref).get(); if(g.exists){ pr=g.data(); keep=live.find(b=>b.id===pr.billId && b.total===OK)||null; } }
+        if(!keep) keep=live.find(b=>b.total===OK);
+        const gone=[...before];
+        for(const b of live){ if(b.id===keep.id) continue;
+          await save("bills", b.id, {...b, void:true, voidBy:"Hệ thống", voidReason:WHY, voidAt:Date.now()}); gone.push(b); }
+        /* hoàn kho: cộng dồn rồi ghi một lần cho mỗi nguyên liệu, đọc số tồn mới nhất từ máy chủ */
+        if(await window.__claim2("fix_kho_1226")){
+          const back={}; gone.forEach(b=>Object.entries(b.use||{}).forEach(([k,v])=>{ back[k]=(back[k]||0)+v; }));
+          for(const [k,v] of Object.entries(back)){ const g=await db.doc("stock/"+k).get(); if(g.exists){ const cur=g.data(); await save("stock", k, {...cur, qty:Math.round(((cur.qty||0)+v)*100)/100}); } }
+        }
+        for(const b of gone){ if(b.customer && await window.__claim2("fix_diem_"+b.id)) await applyLoyalty(b.customer, (b.pointsUsed||0)-(b.pointsEarned||0), -(b.total||0), -1); }
+        if(ref && pr && pr.billId!==keep.id) await save("prints", ref, {...pr, billId:keep.id});
+        const bySh={}; gone.forEach(b=>{ if(b.shiftId){ const o=bySh[b.shiftId]||(bySh[b.shiftId]={n:0,sum:0}); o.n++; o.sum+=b.total||0; } });
+        for(const [sid,o] of Object.entries(bySh)){ const g=await db.doc("shifts/"+sid).get(); if(!g.exists) continue; const sh=g.data();
+          if(sh.closedAt && !sh.fix1226 && await window.__claim2("fix_ca_"+sid+"_1226"))
+            await save("shifts", sid, {...sh, cashSales:Math.max(0,(sh.cashSales||0)-o.sum), expectedCash:(sh.expectedCash||0)-o.sum, billCount:Math.max(0,(sh.billCount||0)-o.n), fix1226:"Đã trừ "+o.n+" hoá đơn ghi trùng của bàn 3+ lúc 21:31 ("+money(o.sum)+")"}); }
+        render(); toast("Đã sửa bàn 3+ lúc 21:31: giữ 1 hoá đơn "+money(OK)+", huỷ "+gone.length+" hoá đơn ghi trùng.");
+      }
+      await window.__claim2(DONE);
+    }catch(e){ again(330000); }
+  })();
 }
 async function applyStock(use, sign){
   for(const [k,v] of Object.entries(use||{})){ const s=S.stock[k]; if(s) await quiet(put("stock",k,{...s, qty:Math.round(((s.qty||0)+sign*v)*100)/100})); }
@@ -2304,7 +2364,7 @@ function openCheckout(t){
     if(cust?.isNew && !String(cust.name||"").trim()) cust.name="Khách "+cust.phone.slice(-4);
     const b=await checkout(S.tables[t.id], c.ch, c, method, method==="cash"?g:null, cust?{phone:cust.phone,name:cust.name||"",birthday:cust.birthday||""}:null);
     if(claimTx && method==="transfer" && b?.id) await quiet(put("bank_tx",claimTx.id,{...claimTx,billId:b.id,claimedAt:Date.now()}));
-    showPaid(b); };
+    if(b) showPaid(b); else ok.disabled=false; };
   payUpd=upd; if(loyOn()) drawCust();
   upd(); $("#scrim").hidden=false;
 }
@@ -3083,7 +3143,7 @@ if(tvOn) document.body.classList.add("tv"), $("#btnTv").textContent="Thoát TV";
   db.collection("promos").onSnapshot(s=>{ S.promos=toMap(s); render(); }, onErr);
   db.collection("bank_tx").where("at",">=",Date.now()-2*864e5).onSnapshot(s=>{ S.bank=toMap(s); autoSettle(); if(sheetKind==="checkout"&&payUpd) payUpd(); else if(view==="caidat") render(); }, ()=>{});
   db.doc("config/sepay").onSnapshot(s=>{ S.sepay=s.exists?s.data():{}; if(view==="caidat") render(); }, ()=>{});
-  db.collection("stock").onSnapshot(s=>{ S.stock=toMap(s); render(); }, onErr);
+  db.collection("stock").onSnapshot(s=>{ S.stock=toMap(s); render(); fixDup1226(); }, onErr);
   db.collection("artists").onSnapshot(s=>{ S.artists=toMap(s); render(); }, ()=>{});
   db.collection("timesheets").where("out","==",null).onSnapshot(s=>{ S.timesheets=toMap(s); render(); }, onErr);
   db.collection("menu").onSnapshot(s=>{ S.menu=toMap(s); if(!S.menu.ly_be) S.menu.ly_be={id:"ly_be",cat:"Phiếu nước",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}; render(); if(sheetKind==="order") renderPick(); seedMenu(); runMenu1224(); }, onErr);

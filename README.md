@@ -22,3 +22,8 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - Ở bản dọc, tên khách dài được rút gọn trên ô ("Chị Nguyễn Thị Thanh Hương" thành "Chị Hương"), số điện thoại ngắt hai dòng; bấm vào bàn vẫn thấy tên đầy đủ.
 - Ô trên sơ đồ khớp với bàn trong POS theo số bàn ("01" và "1" là một). Bàn ghép "5+" tính vào ô bàn 5; riêng "30+" có ô riêng. Hai bàn trùng số thì lấy bàn không thuộc khu sân, mang về.
 - Lượt đặt chưa xếp bàn hoặc đặt ở bàn không có trên sơ đồ được liệt kê bên dưới sơ đồ.
+
+## Một lần thu = một hoá đơn (27/12/2026)
+- Mã hoá đơn được tính từ chính các món đang thu (`billIdOf`), nên bấm "Đã nhận tiền mặt" nhiều lần, mạng chậm, hay hai máy cùng bấm vẫn chỉ ra một hoá đơn. Kho và điểm khách chỉ trừ/cộng ở lần đầu (claim `pay_<mã>`).
+- Trong lúc một bàn đang được thu, các lần bấm thêm trên cùng máy bị bỏ qua (`paying`).
+- `fixDup1226()` là đoạn sửa một lần cho lỗi tối 26/12/2026 (bàn 3+ lúc 21:31 bị ghi 5 hoá đơn tiền mặt cho một lần thu 540.000đ): giữ 1 hoá đơn, đánh dấu huỷ các hoá đơn ghi trùng (không xoá hẳn), hoàn kho, hoàn điểm, và nếu ca đã đóng thì trừ phần ghi trùng khỏi số đã chốt của ca. Chạy một lần trên máy đầu tiên mở POS; bỏ đoạn này được sau 10/01/2027.
