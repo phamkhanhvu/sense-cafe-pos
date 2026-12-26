@@ -369,6 +369,36 @@ details.more[open] summary{margin-bottom:10px}
 .booking > div:first-child{min-width:0;flex:1}
 .booking.st-b-cancel,.booking.st-b-noshow{opacity:.55}
 .booking.st-b-arrived{box-shadow:inset 3px 0 0 var(--s-serve)}
+/* Sơ đồ đặt bàn: bàn đặt theo vị trí trong quán */
+.fp-top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+.fp-top b{font-size:15px}
+.fp-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--muted)}
+.fp-legend i{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:3px;background:#dcc8a4;vertical-align:-1px}
+.fp-legend i.bk{background:#c8281e}
+.fp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
+.fp{position:relative;min-width:740px;border:1px solid #e6d8b8;border-radius:10px;background:#f6eedb;container-type:inline-size}
+.fp-t,.fp-fix{position:absolute;display:flex;margin:0;border-radius:6px;font-size:11px;font-size:clamp(10.5px,1.3cqw,14.5px);line-height:1.2}
+.fp-t{flex-direction:column;gap:.2em;min-width:0;padding:.4em .38em;border:0;background:#dcc8a4;color:#7a211b;font-weight:500;text-align:left;overflow:hidden}
+.fp-t .hd{display:flex;align-items:baseline;justify-content:space-between;gap:.3em;flex:none}
+.fp-t .n{flex:none;font-weight:700;font-size:1.35em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fp-t .tm{font-size:.93em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fp-t.h{flex-direction:row;align-items:center;gap:.7em}
+.fp-t.h .n{font-size:1.15em}
+button.fp-t.bk{background:#c8281e;color:#fff;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.2)}
+button.fp-t.bk:hover:not(:disabled){background:#b02018;border-color:transparent}
+.fp-t .i{display:flex;flex-direction:column;gap:.12em;min-width:0}
+.fp-t .nm{font-weight:700;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.fp-t.s .nm,.fp-t.h .nm{-webkit-line-clamp:1}
+.fp-t .pp,.fp-t .ph{font-size:.95em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fp-t .pp{display:flex;align-items:center;justify-content:space-between;gap:.3em}
+.fp-t .ph{font-size:.9em;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.fp-t .more{flex:none;padding:0 .45em;border-radius:999px;background:#fff;color:#c8281e;font-size:.88em;font-weight:700;line-height:1.45}
+.fp-fix{align-items:center;justify-content:center;border:1px dashed #cdb98f;background:#ecdfc4;color:#7a211b;font-weight:700}
+.fp-fix.stage{writing-mode:vertical-rl;font-size:15px;font-size:clamp(14px,2.3cqw,24px);letter-spacing:.05em}
+.fp-fix.door{border-bottom:0;border-radius:6px 6px 0 0}
+.fp-hint{display:none}
+@media(max-width:800px){.fp-hint{display:block}}
+.booking a[href^="tel:"]{color:inherit;font-weight:600}
 .tbl tr.low td{color:var(--danger);font-weight:600}
 .acts-cell{white-space:nowrap}
 .acts-cell button{padding:3px 9px;font-size:12px;margin-left:4px}
@@ -425,13 +455,13 @@ const NEXT = {new:"making", making:"done", done:"served"};
 const STATIONS = {bar:"Pha chế", bep:"Bếp"};
 const METHODS = {cash:"Tiền mặt", transfer:"Chuyển khoản", card:"Thẻ"};
 const ROLES = {
-  quanly: {label:"Quản lý",       views:["ban","bep","nhac","menu","kho","khach","thuchi","lich","band","baocao","nhansu","caidat"], perms:["rota","order","pay","serve","void","voidBill","menu","soldout","shift","reports","settings","move","stock","stockIn","customers","music","shows","booking","hr","promo","discount","moveItem","changeTicket"]},
-  thungan:{label:"Thu ngân",      views:["ban","bep","nhac","menu","kho","khach","thuchi","lich","band"], perms:["order","pay","serve","void","soldout","shift","move","stockIn","customers","music","shows","booking"]},
-  phucvu: {label:"Phục vụ",       views:["ban","bep","nhac","kho","thuchi","lich","band"], perms:["order","pay","serve","move","shift","stockIn","music","booking"]},
+  quanly: {label:"Quản lý",       views:["ban","sodo","bep","nhac","menu","kho","khach","thuchi","lich","band","baocao","nhansu","caidat"], perms:["rota","order","pay","serve","void","voidBill","menu","soldout","shift","reports","settings","move","stock","stockIn","customers","music","shows","booking","hr","promo","discount","moveItem","changeTicket"]},
+  thungan:{label:"Thu ngân",      views:["ban","sodo","bep","nhac","menu","kho","khach","thuchi","lich","band"], perms:["order","pay","serve","void","soldout","shift","move","stockIn","customers","music","shows","booking"]},
+  phucvu: {label:"Phục vụ",       views:["ban","sodo","bep","nhac","kho","thuchi","lich","band"], perms:["order","pay","serve","move","shift","stockIn","music","booking"]},
   bep:    {label:"Pha chế / Bếp", views:["bep","ban","menu","kho","lich","band"], perms:["serve","soldout","stockIn"]},
   nhac:   {label:"Nhạc công",     views:["nhac"], perms:["musicPlay"]},
 };
-const VIEWS = {ban:"Bàn", bep:"Bếp & pha chế", nhac:"Nhạc & đặt bàn", menu:"Menu", kho:"Kho", khach:"Khách hàng", thuchi:"Ca & thu chi", lich:"Lịch làm", band:"Lịch band diễn", baocao:"Báo cáo", nhansu:"Nhân sự", caidat:"Cài đặt"};
+const VIEWS = {ban:"Bàn", sodo:"Sơ đồ đặt bàn", bep:"Bếp & pha chế", nhac:"Nhạc & đặt bàn", menu:"Menu", kho:"Kho", khach:"Khách hàng", thuchi:"Ca & thu chi", lich:"Lịch làm", band:"Lịch band diễn", baocao:"Báo cáo", nhansu:"Nhân sự", caidat:"Cài đặt"};
 const BANKS = [["970436","Vietcombank"],["970415","VietinBank"],["970418","BIDV"],["970405","Agribank"],["970407","Techcombank"],["970422","MB Bank"],["970416","ACB"],["970432","VPBank"],["970423","TPBank"],["970403","Sacombank"],["970441","VIB"],["970443","SHB"],["970437","HDBank"],["970448","OCB"],["970426","MSB"],["970440","SeABank"],["970431","Eximbank"],["970449","LPBank"],["970428","Nam A Bank"],["970409","Bac A Bank"],["970454","Ban Viet (Viet Capital)"],["970452","KienlongBank"],["970400","Saigonbank"]];
 const SAMPLE_MENU = [
   ["Cà phê","Cà phê đen",25000,"bar"],["Cà phê","Cà phê sữa",29000,"bar"],["Cà phê","Bạc xỉu",32000,"bar"],["Cà phê","Cà phê muối",35000,"bar"],
@@ -861,6 +891,7 @@ function renderShell(){
       if(k==="bep" && pending){ b.append(el("span","badge",pending)); }
       if(k==="kho"){ const n=Object.values(S.stock).filter(stockLow).length; if(n) b.append(el("span","badge",n)); }
       if(k==="nhac"){ const n=Object.values(S.songs).filter(x=>x.state==="new").length; if(n) b.append(el("span","badge",n)); }
+      if(k==="sodo"){ const n=todayBookings().length; if(n) b.append(el("span","badge",n)); }
       tabs.append(b); });
   }
   tabs.hidden = !me || needsLogin();
@@ -868,7 +899,7 @@ function renderShell(){
   if(!loaded.tables && !local){ v.append(el("div","empty","Đang tải dữ liệu quán…")); return; }
   if(needsLogin()) renderLogin(v);
   else if(document.body.classList.contains("tv")) renderTables(v);
-  else ({ban:renderTables, bep:renderKitchen, nhac:renderMusic, menu:renderMenu, kho:renderStock, khach:renderCustomers, thuchi:renderCash, lich:renderRota, band:renderBand, baocao:renderReport, nhansu:renderHR, caidat:renderSettings}[view]||renderTables)(v);
+  else ({ban:renderTables, sodo:renderFloor, bep:renderKitchen, nhac:renderMusic, menu:renderMenu, kho:renderStock, khach:renderCustomers, thuchi:renderCash, lich:renderRota, band:renderBand, baocao:renderReport, nhansu:renderHR, caidat:renderSettings}[view]||renderTables)(v);
   if(sheetKind==="order" && sheetTable && !$("#scrim").hidden) refreshOrderSheet();
   renderPayOverlay();
 }
@@ -2448,6 +2479,90 @@ function openBookingEdit(b){
     quiet(put("bookings", b?b.id:uid(), {...(b||{at:Date.now(),by:me.name}), name:nm.value.trim(), phone:phoneKey(ph.value), date:d.value, time:tm.value, people:num(pp.value)||null, tableId:t?t.id:"", tableLabel:t?t.label:"", deposit:num(dp.value), note:nt.value.trim(), state:stSel?stSel.value:"booked"}));
     closeSheet(); toast("Đã lưu đặt bàn của "+nm.value.trim()); }), btn("Huỷ","ghost",closeSheet));
   sh.append(row); $("#scrim").hidden=false; nm.focus();
+}
+
+/* ================= view: Sơ đồ đặt bàn ================= */
+/* Vị trí từng bàn theo sơ đồ quán, trên khung 1000 x 800: [nhãn bàn, x, y, rộng, cao, kiểu, tên hiện].
+   Kiểu "h" là bàn nằm ngang, "s" là bàn thấp (tên khách chỉ 1 dòng). Muốn dời bàn thì sửa số ở đây. */
+const FLOOR={W:1000,H:800,
+  tables:[
+    ["32",520,14,200,78,"h","Quầy 32"], ["31",836,44,96,132],
+    ["12",30,104,96,132], ["11",134,104,96,132], ["10",238,104,96,132], ["9",342,104,96,132],
+    ["30",520,104,96,132], ["29",624,104,96,132], ["28",728,104,96,132],
+    ["8",30,288,96,132], ["7",165,254,96,132], ["6",286,258,96,132],
+    ["30+",520,242,96,104,"s"], ["26",624,324,96,132], ["25",728,324,96,132], ["27",520,378,96,132],
+    ["5",30,446,96,132], ["4",165,410,96,132], ["3",286,408,96,132],
+    ["2",97,588,96,132], ["1",221,588,96,132],
+    ["24",592,540,93,122,"s"], ["23",688,540,93,122,"s"], ["22",784,540,93,122,"s"], ["21",880,540,93,122,"s"],
+    ["20",470,676,180,84,"h"]],
+  fixed:[["Sân khấu",850,198,128,318,"stage"], ["Cửa",330,760,130,40,"door"]]};
+/* nhãn bàn về một dạng để so: "Bàn 01", "1", " 01 " đều thành "1"; "30+" giữ dấu + */
+const fpKey = s => String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/ban|quay|[\s.]/g,"").replace(/^0+(?=\d)/,"");
+const FP_OUT=/san|vuon|mang|ngoai/;   /* khu ngoài sơ đồ (sân, mang về): chỉ dùng khi hai bàn trùng số */
+function floorIndex(){   /* ô trên sơ đồ -> bàn trong POS ứng với ô đó */
+  const by={}; tablesList().forEach(t=>{ (by[fpKey(t.label)] ||= []).push(t); });
+  const idx={}; FLOOR.tables.forEach(([k])=>{ const c=by[k]||[]; idx[k]=c.find(t=>!FP_OUT.test(fpKey(t.zone)))||c[0]||null; });
+  return idx;
+}
+function floorSlot(b,idx){   /* lượt đặt này nằm ở ô nào ("" nếu bàn không có trên sơ đồ). Bàn ghép "5+" tính vào ô bàn 5. */
+  const t=S.tables[b.tableId], k=fpKey(t?t.label:b.tableLabel), base=k.endsWith("+")?k.slice(0,-1):"";
+  if(!k) return "";
+  if(t) return idx[k]&&idx[k].id===t.id ? k : (base && (base in idx) && !(k in idx) && !FP_OUT.test(fpKey(t.zone))) ? base : "";
+  return (k in idx) ? k : (base in idx) ? base : "";
+}
+const floorBookings = () => Object.values(S.bookings).filter(b=>b.date===bizKey() && (b.state==="booked"||b.state==="arrived")).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+function renderFloor(v){
+  const today=bizKey(), idx=floorIndex(), list=floorBookings(), bySlot={}, off=[], none=[];
+  list.forEach(b=>{ if(!b.tableId && !b.tableLabel){ none.push(b); return; } const k=floorSlot(b,idx); if(k) (bySlot[k] ||= []).push(b); else off.push(b); });
+  const c=el("section","card");
+  const top=el("div","fp-top"), nT=Object.keys(bySlot).length, ppl=list.reduce((n,b)=>n+(b.people||0),0);
+  top.append(el("b",null,"Bàn đặt hôm nay · "+fmtDate(today)), el("span","small",list.length ? nT+" bàn trên sơ đồ đã đặt · "+list.length+" lượt đặt · "+ppl+" khách" : "Hôm nay chưa có bàn đặt."));
+  c.append(top);
+  const lg=el("div","fp-legend"); const l1=el("span"); l1.append(el("i","bk"),"Đã đặt (bấm vào bàn để xem, gọi khách)"); const l2=el("span"); l2.append(el("i"),"Chưa đặt"); lg.append(l1,l2); c.append(lg);
+  const sc=el("div","fp-scroll"), map=el("div","fp"); map.style.aspectRatio=FLOOR.W+" / "+FLOOR.H;
+  const pos=(e,x,y,w,h)=>{ e.style.left=(x/FLOOR.W*100)+"%"; e.style.top=(y/FLOOR.H*100)+"%"; e.style.width=(w/FLOOR.W*100)+"%"; e.style.height=(h/FLOOR.H*100)+"%"; };
+  FLOOR.fixed.forEach(([txt,x,y,w,h,kind])=>{ const d=el("div","fp-fix "+kind,txt); pos(d,x,y,w,h); map.append(d); });
+  FLOOR.tables.forEach(([k,x,y,w,h,kind,name])=>{
+    const bks=bySlot[k]||[], lab=name||(/^\d$/.test(k)?"0"+k:k);
+    const t=el(bks.length?"button":"div","fp-t"+(kind?" "+kind:"")+(bks.length?" bk":"")); pos(t,x,y,w,h);
+    const hd=el("span","hd"); hd.append(el("span","n",lab)); t.append(kind==="h"?hd.firstChild:hd);
+    if(bks.length){ const b=bks.find(x=>x.state==="booked")||bks[0], when=b.state==="arrived"?"đã đến":(b.time||""), guests=b.people?b.people+" khách":"? khách";
+      t.type="button"; const i=el("span","i"), pp=el("span","pp");
+      /* bàn dọc: giờ nằm cạnh số bàn; bàn ngang đủ rộng nên giờ đi cùng dòng số khách */
+      if(kind==="h") pp.append(el("span",null,guests+(when?" · "+when:""))); else { pp.append(el("span",null,guests)); if(when) hd.append(el("span","tm",when)); }
+      if(bks.length>1) pp.append(el("span","more","+"+(bks.length-1)));
+      i.append(el("span","nm",b.name||"(chưa có tên)"), pp, el("span","ph",b.phone||"chưa có số")); t.append(i);
+      t.setAttribute("aria-label","Bàn "+lab+" đã đặt: "+bks.map(x=>[x.name,(x.people||"?")+" khách",x.time,x.phone].filter(Boolean).join(", ")).join("; "));
+      t.onclick=()=>openFloorSheet(lab,bks); }
+    else t.setAttribute("aria-label","Bàn "+lab+" chưa đặt");
+    map.append(t); });
+  sc.append(map); c.append(sc);
+  c.append(el("div","small fp-hint","Màn hình hẹp: kéo ngang để xem hết sơ đồ."));
+  v.append(c);
+  const rowOf=b=>{ const row=el("div","booking st-b-"+b.state), info=el("div"), t=S.tables[b.tableId];
+    info.append(el("b",null,[b.tableLabel?"Bàn "+b.tableLabel+(t&&t.zone?" ("+t.zone+")":""):"", b.time, b.name, (b.people||"?")+" khách"].filter(Boolean).join(" · ")));
+    const sub=el("div","small"); if(b.phone){ const a=el("a",null,b.phone); a.href="tel:"+b.phone; sub.append(a); } const more=[b.deposit?"cọc "+money(b.deposit):"", b.note, BK_ST[b.state]].filter(Boolean).join(" · "); if(more) sub.append((b.phone?" · ":"")+more);
+    info.append(sub); row.append(info);
+    if(can("booking")){ const g=el("div","row"); if(b.state==="booked") g.append(btn(b.tableId?"Đổi bàn":"Xếp bàn","",()=>openBookingMove(b))); g.append(btn("Sửa","ghost",()=>openBookingEdit(b))); row.append(g); }
+    return row; };
+  if(none.length || off.length){ const cards=el("div","cards"); cards.style.marginTop="12px";
+    if(none.length){ const x=el("section","card"); x.append(el("h2",null,"Đã đặt nhưng chưa xếp bàn ("+none.length+")")); none.forEach(b=>x.append(rowOf(b))); cards.append(x); }
+    if(off.length){ const x=el("section","card"); x.append(el("h2",null,"Đặt ở bàn ngoài sơ đồ ("+off.length+")")); off.forEach(b=>x.append(rowOf(b))); cards.append(x); }
+    v.append(cards); }
+}
+function openFloorSheet(lab,bks){
+  sheetKind="floor"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
+  sh.append(Object.assign(el("h3",null,"Bàn "+lab+" · đặt hôm nay"),{id:"sheetTitle"}));
+  bks.forEach(b=>{ const row=el("div","booking st-b-"+b.state), info=el("div");
+    info.append(el("b",null,[b.name||"(chưa có tên)", (b.people||"?")+" khách", b.time].filter(Boolean).join(" · ")));
+    const sub=el("div","small"); if(b.phone){ const a=el("a",null,b.phone); a.href="tel:"+b.phone; sub.append("Gọi ",a); } else sub.append("Chưa có số điện thoại");
+    const more=[fpKey(b.tableLabel)!==fpKey(lab)&&b.tableLabel?"đặt bàn "+b.tableLabel:"", b.deposit?"cọc "+money(b.deposit):"", b.note, BK_ST[b.state]].filter(Boolean).join(" · "); if(more) sub.append(" · "+more);
+    info.append(sub); row.append(info);
+    if(can("booking")){ const g=el("div","row");
+      if(b.state==="booked") g.append(btn("Đã đến","primary",async()=>{ closeSheet(); await arriveBooking(b); }), btn("Đổi bàn","",()=>openBookingMove(b)));
+      g.append(btn("Sửa","ghost",()=>openBookingEdit(b))); row.append(g); }
+    sh.append(row); });
+  const r=el("div","row"); r.append(btn("Đóng","ghost",closeSheet)); sh.append(r); $("#scrim").hidden=false;
 }
 
 /* ================= view: Kho ================= */
