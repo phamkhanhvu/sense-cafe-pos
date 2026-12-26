@@ -382,13 +382,13 @@ details.more[open] summary{margin-bottom:10px}
 .fp-t .hd{display:flex;align-items:baseline;justify-content:space-between;gap:.3em;flex:none}
 .fp-t .n{flex:none;font-weight:700;font-size:1.35em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fp-t .tm{font-size:.93em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.fp-t.h{flex-direction:row;align-items:center;gap:.7em}
-.fp-t.h .n{font-size:1.15em}
+.fp-t.row{flex-direction:row;align-items:center;gap:.7em}
+.fp-t.row .n,.fp-t.one .n{font-size:1.15em}
 button.fp-t.bk{background:#c8281e;color:#fff;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.2)}
 button.fp-t.bk:hover:not(:disabled){background:#b02018;border-color:transparent}
 .fp-t .i{display:flex;flex-direction:column;gap:.12em;min-width:0}
 .fp-t .nm{font-weight:700;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.fp-t.s .nm,.fp-t.h .nm{-webkit-line-clamp:1}
+.fp-t.s .nm,.fp-t.row .nm,.fp-t.one .nm{-webkit-line-clamp:1}
 .fp-t .pp,.fp-t .ph{font-size:.95em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fp-t .pp{display:flex;align-items:center;justify-content:space-between;gap:.3em}
 .fp-t .ph{font-size:.9em;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -396,8 +396,23 @@ button.fp-t.bk:hover:not(:disabled){background:#b02018;border-color:transparent}
 .fp-fix{align-items:center;justify-content:center;border:1px dashed #cdb98f;background:#ecdfc4;color:#7a211b;font-weight:700}
 .fp-fix.stage{writing-mode:vertical-rl;font-size:15px;font-size:clamp(14px,2.3cqw,24px);letter-spacing:.05em}
 .fp-fix.door{border-bottom:0;border-radius:6px 6px 0 0}
-.fp-hint{display:none}
-@media(max-width:800px){.fp-hint{display:block}}
+/* bản dọc cho điện thoại: cả sơ đồ nằm trong bề ngang màn hình, ô bàn hẹp và cao, mỗi ý một dòng */
+.fp.p{min-width:0;max-width:480px;margin:0 auto}
+.fp.p .fp-t,.fp.p .fp-fix{border-radius:5px;font-size:9.5px;font-size:clamp(7.5px,2.95cqw,11.5px)}
+.fp.p .fp-t{gap:.1em;padding:.3em .2em .3em .25em;line-height:1.18}
+.fp.p .fp-t .n{font-size:1.3em}
+.fp.p .fp-t.one .n{font-size:1.15em}
+.fp.p .fp-t .i{gap:.1em}
+.fp-t.nw .hd{align-items:center}
+.fp-t.nw .pp{display:block;font-size:.88em;white-space:normal;overflow:visible}
+.fp-t.nw .more{padding:0 .28em;font-size:.72em}
+.fp.p .fp-t.l3 .n{font-size:1.12em}
+.fp-t.nw .nm.w6{font-size:.88em}
+.fp-t.nw .nm.w7{font-size:.8em}
+.fp-t.nw .ph{display:flex;flex-direction:column;white-space:normal;line-height:1.12}
+.fp-t.nw .tm{font-size:.9em}
+.fp.p .fp-fix.stage{font-size:12px;font-size:clamp(11px,4.2cqw,18px)}
+@media(max-width:520px){.card.fpc{padding-left:8px;padding-right:8px}}
 .booking a[href^="tel:"]{color:inherit;font-weight:600}
 .tbl tr.low td{color:var(--danger);font-weight:600}
 .acts-cell{white-space:nowrap}
@@ -2496,6 +2511,31 @@ const FLOOR={W:1000,H:800,
     ["24",592,540,93,122,"s"], ["23",688,540,93,122,"s"], ["22",784,540,93,122,"s"], ["21",880,540,93,122,"s"],
     ["20",470,676,180,84,"h"]],
   fixed:[["Sân khấu",850,198,128,318,"stage"], ["Cửa",330,760,130,40,"door"]]};
+/* Bản dọc cho điện thoại (khung 1000 x 1650): cùng thứ tự bàn như trên, dồn lại cho vừa bề ngang màn hình.
+   Bàn 24-21 xếp thẳng theo 4 cột bên phải; "h" là bàn nằm ngang. */
+const FLOOR_P={W:1000,H:1650,
+  tables:[
+    ["32",509,10,250,180,"h","Quầy 32"], ["31",875,60,115,300],
+    ["12",10,206,115,300], ["11",132,206,115,300], ["10",254,206,115,300], ["9",376,206,115,300],
+    ["30",509,206,115,300], ["29",631,206,115,300], ["28",753,206,115,300],
+    ["8",10,584,115,300], ["7",169,526,115,300], ["6",310,532,115,300],
+    ["30+",509,522,115,300], ["26",631,610,115,300], ["25",753,610,115,300], ["27",509,838,115,300],
+    ["5",10,900,115,300], ["4",169,846,115,300], ["3",310,842,115,300],
+    ["2",110,1216,115,300], ["1",234,1216,115,300],
+    ["24",509,1154,115,300], ["23",631,1154,115,300], ["22",753,1154,115,300], ["21",875,1154,115,300],
+    ["20",392,1470,240,180,"h"]],
+  fixed:[["Sân khấu",875,376,115,762,"stage"], ["Cửa",250,1590,130,60,"door"]]};
+/* màn hình đủ rộng (từ khoảng 815px) dùng bản ngang, hẹp hơn dùng bản dọc */
+const floorMode = () => (($("#view").clientWidth||window.innerWidth)-30 >= 740 ? "wide" : "tall");
+let fpMode="";
+window.addEventListener("resize",()=>{ if(view==="sodo" && fpMode && floorMode()!==fpMode && $("#scrim").hidden) render(); });
+/* tên gọn cho ô hẹp: "Chị Nguyễn Thị Thanh Hương" -> "Chị Hương", "Trần Thị Thanh Hương" -> "Thanh Hương" (tên đầy đủ có trong cửa sổ khi bấm vào bàn) */
+const FP_TITLE=/^(anh|chị|chi|cô|co|chú|chu|bác|bac|em|ông|ong|bà|mr|mrs|ms|a|c)\.?$/i;
+function fpShort(name){ const w=String(name||"").trim().split(/\s+/).filter(Boolean);
+  if(w.length<=2) return w.join(" ");
+  if(FP_TITLE.test(w[0])) return w[0]+" "+w[w.length-1];
+  if(w.every(x=>/^\p{Lu}/u.test(x))) return w.slice(-2).join(" ");
+  return w.join(" "); }
 /* nhãn bàn về một dạng để so: "Bàn 01", "1", " 01 " đều thành "1"; "30+" giữ dấu + */
 const fpKey = s => String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/ban|quay|[\s.]/g,"").replace(/^0+(?=\d)/,"");
 const FP_OUT=/san|vuon|mang|ngoai/;   /* khu ngoài sơ đồ (sân, mang về): chỉ dùng khi hai bàn trùng số */
@@ -2518,26 +2558,37 @@ function renderFloor(v){
   const top=el("div","fp-top"), nT=Object.keys(bySlot).length, ppl=list.reduce((n,b)=>n+(b.people||0),0);
   top.append(el("b",null,"Bàn đặt hôm nay · "+fmtDate(today)), el("span","small",list.length ? nT+" bàn trên sơ đồ đã đặt · "+list.length+" lượt đặt · "+ppl+" khách" : "Hôm nay chưa có bàn đặt."));
   c.append(top);
-  const lg=el("div","fp-legend"); const l1=el("span"); l1.append(el("i","bk"),"Đã đặt (bấm vào bàn để xem, gọi khách)"); const l2=el("span"); l2.append(el("i"),"Chưa đặt"); lg.append(l1,l2); c.append(lg);
-  const sc=el("div","fp-scroll"), map=el("div","fp"); map.style.aspectRatio=FLOOR.W+" / "+FLOOR.H;
-  const pos=(e,x,y,w,h)=>{ e.style.left=(x/FLOOR.W*100)+"%"; e.style.top=(y/FLOOR.H*100)+"%"; e.style.width=(w/FLOOR.W*100)+"%"; e.style.height=(h/FLOOR.H*100)+"%"; };
-  FLOOR.fixed.forEach(([txt,x,y,w,h,kind])=>{ const d=el("div","fp-fix "+kind,txt); pos(d,x,y,w,h); map.append(d); });
-  FLOOR.tables.forEach(([k,x,y,w,h,kind,name])=>{
+  const lg=el("div","fp-legend"); const l1=el("span"); l1.append(el("i","bk"),"Đã đặt (bấm vào để gọi khách)"); const l2=el("span"); l2.append(el("i"),"Chưa đặt"); lg.append(l1,l2); c.append(lg);
+  const mode=floorMode(), tall=mode==="tall", F=tall?FLOOR_P:FLOOR; fpMode=mode;
+  if(tall) c.classList.add("fpc");
+  const sc=el("div","fp-scroll"), map=el("div","fp"+(tall?" p":"")); map.style.aspectRatio=F.W+" / "+F.H;
+  const pos=(e,x,y,w,h)=>{ e.style.left=(x/F.W*100)+"%"; e.style.top=(y/F.H*100)+"%"; e.style.width=(w/F.W*100)+"%"; e.style.height=(h/F.H*100)+"%"; };
+  F.fixed.forEach(([txt,x,y,w,h,kind])=>{ const d=el("div","fp-fix "+kind,txt); pos(d,x,y,w,h); map.append(d); });
+  F.tables.forEach(([k,x,y,w,h,kind,name])=>{
     const bks=bySlot[k]||[], lab=name||(/^\d$/.test(k)?"0"+k:k);
-    const t=el(bks.length?"button":"div","fp-t"+(kind?" "+kind:"")+(bks.length?" bk":"")); pos(t,x,y,w,h);
-    const hd=el("span","hd"); hd.append(el("span","n",lab)); t.append(kind==="h"?hd.firstChild:hd);
+    /* kiểu ô: "row" = bàn ngang ở bản ngang (số bàn bên trái, chữ bên phải); "col" = số bàn + giờ ở dòng đầu;
+       "nw" = ô hẹp ở bản dọc (mỗi ý một dòng, số điện thoại ngắt hai dòng) */
+    const lay = tall ? (kind==="h"?"col":"nw") : (kind==="h"?"row":"col");
+    const t=el(bks.length?"button":"div","fp-t "+lay+(kind==="s"?" s":"")+(tall&&kind==="h"?" one":"")+(lay==="nw"&&lab.length>2?" l3":"")+(bks.length?" bk":"")); pos(t,x,y,w,h);
+    const hd=el("span","hd"); hd.append(el("span","n",lab)); t.append(lay==="row"?hd.firstChild:hd);
     if(bks.length){ const b=bks.find(x=>x.state==="booked")||bks[0], when=b.state==="arrived"?"đã đến":(b.time||""), guests=b.people?b.people+" khách":"? khách";
-      t.type="button"; const i=el("span","i"), pp=el("span","pp");
-      /* bàn dọc: giờ nằm cạnh số bàn; bàn ngang đủ rộng nên giờ đi cùng dòng số khách */
-      if(kind==="h") pp.append(el("span",null,guests+(when?" · "+when:""))); else { pp.append(el("span",null,guests)); if(when) hd.append(el("span","tm",when)); }
-      if(bks.length>1) pp.append(el("span","more","+"+(bks.length-1)));
-      i.append(el("span","nm",b.name||"(chưa có tên)"), pp, el("span","ph",b.phone||"chưa có số")); t.append(i);
+      t.type="button"; const i=el("span","i"), pp=el("span","pp"), more=bks.length>1?el("span","more","+"+(bks.length-1)):null;
+      if(lay==="nw"){ const ph=el("span","ph"), d=b.phone||"";
+        if(more) hd.append(more);
+        pp.textContent=guests;
+        if(!d) ph.append(el("span",null,"chưa"),el("span",null,"có số")); else if(d.length<=6) ph.append(el("span",null,d)); else ph.append(el("span",null,d.slice(0,-6)),el("span",null,d.slice(-6)));
+        /* chữ dài nhất trong tên quá 5 ký tự (Phương, Trường...) thì thu nhỏ chữ một chút cho khỏi ngắt giữa chừng */
+        const sn=fpShort(b.name)||"(chưa tên)", wl=Math.max(...sn.split(" ").map(x=>x.length)), nm=el("span","nm"+(wl>=7?" w7":wl===6?" w6":""),sn);
+        i.append(nm, pp, ph); if(when) i.append(el("span","tm",when)); }
+      else { if(lay==="row") pp.append(el("span",null,guests+(when?" · "+when:""))); else { pp.append(el("span",null,guests)); if(when) hd.append(el("span","tm",when)); }
+        if(more) pp.append(more);
+        i.append(el("span","nm",b.name||"(chưa có tên)"), pp, el("span","ph",b.phone||"chưa có số")); }
+      t.append(i);
       t.setAttribute("aria-label","Bàn "+lab+" đã đặt: "+bks.map(x=>[x.name,(x.people||"?")+" khách",x.time,x.phone].filter(Boolean).join(", ")).join("; "));
       t.onclick=()=>openFloorSheet(lab,bks); }
     else t.setAttribute("aria-label","Bàn "+lab+" chưa đặt");
     map.append(t); });
   sc.append(map); c.append(sc);
-  c.append(el("div","small fp-hint","Màn hình hẹp: kéo ngang để xem hết sơ đồ."));
   v.append(c);
   const rowOf=b=>{ const row=el("div","booking st-b-"+b.state), info=el("div"), t=S.tables[b.tableId];
     info.append(el("b",null,[b.tableLabel?"Bàn "+b.tableLabel+(t&&t.zone?" ("+t.zone+")":""):"", b.time, b.name, (b.people||"?")+" khách"].filter(Boolean).join(" · ")));

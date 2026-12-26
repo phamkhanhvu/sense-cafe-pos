@@ -18,6 +18,7 @@ Phần mềm quản lý & tính tiền cho Sense coffee & acoustic (304 Hai Bà 
 
 Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại sơ đồ quán và tô đỏ bàn có lượt đặt trong ngày (trạng thái Đang chờ hoặc Đã đến), kèm tên khách, số khách, giờ và số điện thoại. Dữ liệu lấy từ mục "Nhạc & đặt bàn", không nhập riêng.
 
-- Vị trí từng bàn nằm trong hằng `FLOOR` của `index.html` (khung 1000 x 800: nhãn bàn, x, y, rộng, cao). Dời hay thêm bàn trên sơ đồ thì sửa ở đó.
+- Có hai bố cục cùng một thứ tự bàn: `FLOOR` (bản ngang, khung 1000 x 800) cho màn hình rộng từ khoảng 815px, và `FLOOR_P` (bản dọc, khung 1000 x 1650) cho điện thoại, ô bàn hẹp và cao để cả sơ đồ vừa bề ngang màn hình. Xoay ngang điện thoại thì tự chuyển sang bản ngang. Dời hay thêm bàn thì sửa ở cả hai hằng này trong `index.html` (nhãn bàn, x, y, rộng, cao).
+- Ở bản dọc, tên khách dài được rút gọn trên ô ("Chị Nguyễn Thị Thanh Hương" thành "Chị Hương"), số điện thoại ngắt hai dòng; bấm vào bàn vẫn thấy tên đầy đủ.
 - Ô trên sơ đồ khớp với bàn trong POS theo số bàn ("01" và "1" là một). Bàn ghép "5+" tính vào ô bàn 5; riêng "30+" có ô riêng. Hai bàn trùng số thì lấy bàn không thuộc khu sân, mang về.
 - Lượt đặt chưa xếp bàn hoặc đặt ở bàn không có trên sơ đồ được liệt kê bên dưới sơ đồ.
