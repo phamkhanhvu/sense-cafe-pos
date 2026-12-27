@@ -222,6 +222,13 @@ nav.tabs .badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 6p
 .ticket.late .thead .small{color:#fbd5d1}
 .thead b{font-size:16px;font-weight:600;color:#fff}
 .tag{font-size:10.5px;font-weight:600;border-radius:999px;padding:1px 7px;background:var(--lime);color:var(--fg)}
+.xtag{display:inline-block;font-size:10.5px;font-weight:600;border-radius:999px;padding:1px 7px;margin-left:6px;border:1px solid var(--fg);background:var(--fg);color:#fff;white-space:nowrap;vertical-align:1px}
+.xtag.off{background:transparent;color:var(--muted);border-color:var(--line)}
+.xtag{margin-left:0}
+.xrow{display:grid;gap:2px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.xrow:last-child{border-bottom:0;padding-bottom:0}
+.xrow .ln{align-items:baseline}
+.xacts{display:flex;gap:2px;flex:none}
 .tline{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 12px;text-align:left;background:transparent;font-weight:400;font-size:13.5px}
 .tline:hover:not(:disabled){background:var(--bg);border-color:var(--line)}
 .tline:last-child{border-bottom:0}
@@ -1069,6 +1076,8 @@ function shiftTotals(sh){
   const cash=by("cash");
   return {count:bills.length, cash, transfer:by("transfer"), card:by("card"), total:bills.reduce((s,b)=>s+b.total,0), exp, expected:(sh.openingCash||0)+cash-exp};
 }
+/* Phiếu chi có tốn tiền két hay không: phiếu mới ghi rõ (till), phiếu cũ thì theo việc có gắn với ca hay không. */
+const expTill = e => e.till!=null ? !!e.till : !!e.shiftId;
 const EXP_CATS=["Nguyên liệu pha chế","Dụng cụ vệ sinh & tiêu dùng","Tiền điện","Tiền nước","Tiền mạng","Nhận hàng (chú Dream)","Nhận hàng (chú Vũ)","Trả band nhạc","Tiền cúng","Khác"];
 const DENOMS=[500000,200000,100000,50000,20000,10000,5000,2000,1000];
 /* Mục kiểm tiền đầu ca: tiền đếm lúc mở ca phải bằng tiền đếm lúc chốt ca liền trước (kể cả ca tối hôm qua). Lệch thì tô đỏ.
@@ -1199,7 +1208,9 @@ function renderCash(v){
   v.append(Object.assign(el("div","label","Hôm nay · "+new Date().toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric"})),{style:"margin:4px 0 10px"}));
   const k=el("div","kpis");
   [["Doanh thu",money(total)],["Hoá đơn",valid.length],["Tiền mặt",money(by("cash"))],["Chuyển khoản",money(by("transfer"))],["Thẻ",money(by("card"))],["Đã chi",money(expTotal),"neg"]]
-    .forEach(([l,val,c])=>{ const d=el("div","kpi"+(c?" "+c:"")); d.append(el("span","small",l), el("b",null,val)); k.append(d); });
+    .forEach(([l,val,c])=>{ const d=el("div","kpi"+(c?" "+c:"")); d.append(el("span","small",l), el("b",null,val));
+      if(l==="Đã chi"){ const off=exps.filter(e=>!expTill(e)).reduce((s,e)=>s+e.amount,0); if(off) d.append(el("span","small","Từ két "+money(expTotal-off)+" · không trừ két "+money(off))); }
+      k.append(d); });
   v.append(k);
   const open=tablesList().map(t=>sumItems(unbilled(t.id))).reduce((a,b)=>a+b,0);
   if(open) v.append(Object.assign(el("div","small","Còn "+money(open)+" ở các bàn chưa tính tiền."),{style:"margin-top:8px"}));
@@ -1276,25 +1287,37 @@ function renderCash(v){
   { const col=el("div","stack"); col.style.gap="16px"; col.append(seedUsageCard(today), ticketSummaryCard(today)); cards.append(col); }
   // expense card
   const ec=el("section","card"); ec.append(el("h2",null,"Phiếu chi"));
-  ec.append(el("div","small","Ghi các khoản chi bằng tiền trong két: mua đá, sữa, rau, ứng lương…"));
-  const ea=inp("expAmt","Số tiền","", "numeric"), en=inp("expNote","Nội dung, vd: mua 2 bao đá");
+  ec.append(el("div","small","Ghi từng khoản chi theo thứ tự: tên, số lượng, loại chi, giá tiền, rồi chọn khoản này có lấy tiền từ két hay không."));
+  const enm=inp("expName","vd: Trà lài, đá viên, tiền điện"), eq=inp("expQty","vd: 2 bịch, 5 kg (không có thì bỏ trống)"), ea=inp("expAmt","Tổng số tiền đã trả","", "numeric");
   const ecat=el("select"); ecat.id="expCat"; EXP_CATS.forEach(c=>ecat.append(new Option(c,c)));
-  const efl=el("div","fields"); efl.append(field("Số tiền",ea), field("Loại chi",ecat), field("Nội dung",en)); ec.append(efl);
+  const etl=el("select"); etl.id="expFrom"; [["","Chọn: có lấy tiền từ két không?"],["1","Chi tốn tiền từ két"],["0","Chi không tốn tiền két"]].forEach(([v2,t2])=>etl.append(new Option(t2,v2)));
+  const efl=el("div","fields"); efl.append(field("Tên",enm), field("Số lượng",eq), field("Loại chi",ecat), field("Giá tiền",ea), field("Tốn tiền từ két hay không",etl)); ec.append(efl);
   const eerr=el("div","err");
   ec.append(eerr, btn("Lưu phiếu chi","primary",async()=>{
-    if(!num(ea.value)){ eerr.textContent="Nhập số tiền chi."; return; } if(!en.value.trim()){ eerr.textContent="Ghi nội dung chi."; return; }
-    resetForm(); const s2=currentShift(); await quiet(put("expenses",uid(),{amount:num(ea.value),cat:ecat.value,note:en.value.trim(),by:me.name,at:Date.now(),day:bizKey(),shiftId:s2?s2.id:null})); toast("Đã lưu phiếu chi");
+    const name=enm.value.trim(), qty=eq.value.trim(), amount=num(ea.value), till=etl.value==="1", s2=currentShift(); eerr.textContent="";
+    if(!name){ eerr.textContent="Ghi tên khoản chi."; enm.focus(); return; }
+    if(etl.value===""){ eerr.textContent="Chọn khoản này tốn tiền từ két hay không tốn tiền két."; etl.focus(); return; }
+    if(till && !(amount>0)){ eerr.textContent="Nhập giá tiền đã trả."; ea.focus(); return; }
+    if(till && !s2){ eerr.textContent="Chưa mở ca nên chưa trừ két được. Mở ca trước rồi ghi, hoặc chọn Chi không tốn tiền két nếu khoản này không lấy tiền trong két."; return; }
+    resetForm();
+    await quiet(put("expenses",uid(),{name,qty,cat:ecat.value,amount:amount>0?amount:0,till,note:name+(qty?" ("+qty+")":""),by:me.name,at:Date.now(),day:bizKey(),shiftId:till?s2.id:null}));
+    toast("Đã lưu phiếu chi "+name+(till?" · trừ két "+money(amount):" · không trừ két"));
   }));
-  if(exps.length){ const l=el("div","stack"); l.style.gap="4px"; exps.forEach(e=>{ const r=el("div","ln"); r.append(el("span",null,hm(e.at)+" · "+(e.cat?e.cat+" · ":"")+e.note+" · "+e.by), el("span","money","−"+money(e.amount)));
+  /* mỗi phiếu hai dòng: tên · số lượng và giá tiền; dưới là loại chi, giờ, người ghi, nhãn từ két hay không */
+  if(exps.length){ const l=el("div","stack"); l.style.gap="8px"; exps.forEach(e=>{ const tl=expTill(e), box=el("div","xrow"), top=el("div","ln"), r=el("div","ln small"), acts=el("span","xacts");
+      const nm=el("span"); nm.append(el("b",null,e.name||e.note||e.cat||"Phiếu chi")); if(e.name&&e.qty) nm.append(" · "+e.qty);
+      top.append(nm, el("span","money"+(tl?"":" small"),(tl?"−":"")+money(e.amount)));
+      const meta=el("span",null,[e.cat, hm(e.at), e.by].filter(Boolean).join(" · ")+" "); meta.append(el("span","xtag"+(tl?"":" off"),tl?"Từ két":"Không trừ két"));
+      r.append(meta, acts);
       if(can("settings")){ const eb=btn("Sửa","ghost",async()=>{ const v=prompt("Số tiền đúng cho phiếu chi \""+(e.note||e.cat||"")+"\" (đang "+money(e.amount)+"):",String(e.amount)); if(v===null) return; const na=num(v); if(!(na>0)||na===e.amount) return;
           if(!confirm("Sửa phiếu chi từ "+money(e.amount)+" thành "+money(na)+"?")) return;
           const d=na-e.amount; await quiet(put("expenses",e.id,{...e,amount:na,edited:{from:e.amount,by:me.name,at:Date.now()}}));
           const sh=e.shiftId&&S.shifts[e.shiftId]; if(sh&&sh.closedAt) await quiet(put("shifts",sh.id,{...sh,expenseTotal:(sh.expenseTotal||0)+d,expectedCash:(sh.expectedCash||0)-d}));
-          toast("Đã sửa phiếu chi thành "+money(na)); }); eb.style.padding="2px 8px"; r.append(eb);
+          toast("Đã sửa phiếu chi thành "+money(na)); }); eb.style.padding="2px 8px"; acts.append(eb);
         const xb=btn("Xoá","ghost danger",async()=>{ if(!confirm("Xoá vĩnh viễn phiếu chi \""+(e.note||e.cat||"")+"\" "+money(e.amount)+"?\nKhông hoàn tác được.")) return;
           await quiet(del("expenses",e.id)); const sh=e.shiftId&&S.shifts[e.shiftId]; if(sh&&sh.closedAt) await quiet(put("shifts",sh.id,{...sh,expenseTotal:Math.max(0,(sh.expenseTotal||0)-e.amount),expectedCash:(sh.expectedCash||0)+e.amount}));
-          toast("Đã xoá phiếu chi "+money(e.amount)); }); xb.style.padding="2px 8px"; r.append(xb); }
-      l.append(r); }); ec.append(l); }
+          toast("Đã xoá phiếu chi "+money(e.amount)); }); xb.style.padding="2px 8px"; acts.append(xb); }
+      box.append(top, r); l.append(box); }); ec.append(l); }
   cards.append(ec);
   v.append(cards);
   // đối chiếu in hoá đơn

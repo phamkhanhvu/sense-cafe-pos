@@ -41,3 +41,9 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - Năm loại đổi qua lại được với nhau, chiều nào cũng được: Phiếu nước, Phiếu nước + bánh, Phiếu nước + hạt, Phiếu trẻ em, Phiếu nước thêm. Loại phiếu nhận theo tên món (`ticketKey`), bỏ qua dấu, khoảng trắng và dấu "+".
 - Giữ món nước và nóng/đá, đổi sang phiếu có bánh thì chọn loại bánh, giá tính lại theo menu hiện tại; bàn có nhiều phiếu thì chọn số phiếu cần đổi.
 - Đổi sang phiếu có bánh hoặc hạt khi món đã gửi quầy: thông báo nhắc báo quầy mang bánh/hạt ra.
+
+## Phiếu chi: tên, số lượng, loại chi, giá tiền, có tốn tiền két hay không (27/12/2026)
+- Form Phiếu chi (Ca & thu chi) nhập theo thứ tự: Tên, Số lượng (chữ tự do, vd "2 bịch", có thể bỏ trống), Loại chi, Giá tiền (tổng đã trả), rồi bắt buộc chọn "Chi tốn tiền từ két" hay "Chi không tốn tiền két".
+- Phiếu lưu thêm `name`, `qty`, `till`; `note` = tên (số lượng) để báo cáo và CSV cũ vẫn đọc được.
+- Từ két: gắn vào ca đang mở (`shiftId`) nên trừ vào tiền phải có trong két; chưa mở ca thì không cho lưu. Không tốn tiền két: `shiftId` rỗng, không trừ két, giá tiền có thể để trống (0đ); vẫn tính vào tổng chi của ngày như các phiếu "ngoài két" trước đây.
+- Danh sách phiếu chi: dòng trên là tên · số lượng và giá tiền, dòng dưới là loại chi, giờ, người ghi, nhãn "Từ két" hoặc "Không trừ két" (`expTill`; phiếu cũ suy ra từ việc có gắn ca hay không). Ô "Đã chi" tách hai phần khi có phiếu không trừ két.
