@@ -27,3 +27,11 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - Mã hoá đơn được tính từ chính các món đang thu (`billIdOf`), nên bấm "Đã nhận tiền mặt" nhiều lần, mạng chậm, hay hai máy cùng bấm vẫn chỉ ra một hoá đơn. Kho và điểm khách chỉ trừ/cộng ở lần đầu (claim `pay_<mã>`).
 - Trong lúc một bàn đang được thu, các lần bấm thêm trên cùng máy bị bỏ qua (`paying`).
 - `fixDup1226()` là đoạn sửa một lần cho lỗi tối 26/12/2026 (bàn 3+ lúc 21:31 bị ghi 5 hoá đơn tiền mặt cho một lần thu 540.000đ): giữ 1 hoá đơn, đánh dấu huỷ các hoá đơn ghi trùng (không xoá hẳn), hoàn kho, hoàn điểm, và nếu ca đã đóng thì trừ phần ghi trùng khỏi số đã chốt của ca. Chạy một lần trên máy đầu tiên mở POS; bỏ đoạn này được sau 10/01/2027.
+
+## Kiểm tiền đầu ca (27/12/2026)
+- Quy ước: tiền đếm lúc chốt ca = tiền đầu ca của ca mở kế tiếp, kể cả qua ngày (chốt tối hôm trước, mở ca hôm sau).
+- Form mở ca có ô "Kiểm tiền đầu ca": hiện số chốt ca trước, nhân viên tự nhập số đếm được (không điền sẵn). Khớp thì viền xanh, lệch thì cả ô tô đỏ ngay và phải ghi lý do mới mở được ca.
+- Ca lưu `prevClosing`, `prevShiftId`, `prevClosedAt`, `prevClosedBy`, `prevDay`, `openingNote`. Ca mở trước khi có mục này (không có `prevClosing`) được so lại với ca đóng liền trước (`openCheck`).
+- Chỗ hiện đỏ: thẻ Ca làm việc (mọi máy), dòng ca đã đóng trong ngày, bảng Sửa tiền đầu ca, và cột Đầu ca ở Báo cáo → Đối chiếu tiền két từng ngày (kèm dòng đếm số ca lệch, có trong file CSV).
+- `S.recent` giữ các ca đã đóng trong 62 ngày để tìm ca liền trước; `S.shifts` vẫn chỉ gồm ca hôm nay và ca đang mở. Ca bù (`manual`) không kiểm.
+- `render.after`: các hàm chạy lại sau mỗi lần vẽ màn hình, để ô kiểm giữ đúng trạng thái khi dữ liệu khác thay đổi.
