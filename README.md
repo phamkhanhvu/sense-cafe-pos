@@ -47,3 +47,13 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - Phiếu lưu thêm `name`, `qty`, `till`; `note` = tên (số lượng) để báo cáo và CSV cũ vẫn đọc được.
 - Từ két: gắn vào ca đang mở (`shiftId`) nên trừ vào tiền phải có trong két; chưa mở ca thì không cho lưu. Không tốn tiền két: `shiftId` rỗng, không trừ két, giá tiền có thể để trống (0đ); vẫn tính vào tổng chi của ngày như các phiếu "ngoài két" trước đây.
 - Danh sách phiếu chi: dòng trên là tên · số lượng và giá tiền, dòng dưới là loại chi, giờ, người ghi, nhãn "Từ két" hoặc "Không trừ két" (`expTill`; phiếu cũ suy ra từ việc có gắn ca hay không). Ô "Đã chi" tách hai phần khi có phiếu không trừ két.
+
+## Lời lỗ tháng (28/12/2026)
+- Báo cáo → chọn "Tháng này", "Tháng trước" hoặc xem theo tháng: thẻ "Lời lỗ tháng" ngay dưới hàng số tổng, chỉ Quản lý thấy (`plCard`, `monthPL`).
+- Lời lỗ = doanh thu − (nhân sự + band + mặt bằng + điện + nước + mạng + chi phí cố định khác + phiếu chi khác).
+  - Nhân sự: mỗi người mỗi ngày có tên trong Lịch làm (`rota`) là 1 ca × 180.000đ (`PAY_SHIFT`); một người xếp hai vai cùng ngày vẫn là 1 ca; ngày "Quán nghỉ" không tính.
+  - Band: mỗi người mỗi đêm có tên trong Lịch band diễn (`bandrota`) × 350.000đ (`PAY_BAND`).
+  - Mạng 1.000.000đ (`FIX_NET`) và mặt bằng 15.000.000đ (`FIX_RENT`) cố định mỗi tháng, sửa riêng từng tháng được.
+  - Điện, nước và chi phí cố định khác: Quản lý nhập cho từng tháng qua nút "Nhập điện, nước tháng …" (lưu ở `monthcosts/<năm-tháng>`). Chưa nhập điện/nước thì lấy theo phiếu chi cùng loại, không có thì báo "chưa nhập".
+  - Phiếu chi loại Trả band nhạc, Tiền mạng, Tiền điện, Tiền nước không cộng vào "Phiếu chi khác" vì đã có dòng riêng (tránh tính hai lần).
+- Tháng chưa hết: doanh thu, lịch làm, lịch diễn, phiếu chi tính đến hôm nay; các khoản cố định tính cả tháng.
