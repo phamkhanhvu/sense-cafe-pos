@@ -36,7 +36,8 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - `S.recent` giữ các ca đã đóng trong 62 ngày để tìm ca liền trước; `S.shifts` vẫn chỉ gồm ca hôm nay và ca đang mở. Ca bù (`manual`) không kiểm.
 - `render.after`: các hàm chạy lại sau mỗi lần vẽ màn hình, để ô kiểm giữ đúng trạng thái khi dữ liệu khác thay đổi.
 
-## Đổi phiếu giữa ba loại (27/12/2026)
+## Đổi phiếu giữa năm loại (27/12/2026)
 - Nút "Đổi phiếu" trên từng dòng món của bàn, chỉ Quản lý (tài khoản Dream) thấy (`changeTicket`).
-- Phiếu nước, Phiếu nước + bánh, Phiếu nước + hạt đổi qua lại được với nhau, cả hai chiều (`TICKET_SWAP`). Giữ món nước và nóng/đá, đổi sang phiếu có bánh thì chọn loại bánh, giá tính lại theo menu hiện tại; bàn có nhiều phiếu thì chọn số phiếu cần đổi.
+- Năm loại đổi qua lại được với nhau, chiều nào cũng được: Phiếu nước, Phiếu nước + bánh, Phiếu nước + hạt, Phiếu trẻ em, Phiếu nước thêm. Loại phiếu nhận theo tên món (`ticketKey`), bỏ qua dấu, khoảng trắng và dấu "+".
+- Giữ món nước và nóng/đá, đổi sang phiếu có bánh thì chọn loại bánh, giá tính lại theo menu hiện tại; bàn có nhiều phiếu thì chọn số phiếu cần đổi.
 - Đổi sang phiếu có bánh hoặc hạt khi món đã gửi quầy: thông báo nhắc báo quầy mang bánh/hạt ra.

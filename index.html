@@ -691,12 +691,15 @@ function openDrinkSwap(t,i){
     toast("Đã đổi: "+optLabel(opts)+(price!==i.price?" · giá "+money(price):"")); };
   const row=el("div","row"); row.append(saveB, btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false; draw();
 }
-/* Đổi phiếu (chỉ Quản lý, tức tài khoản Dream): Phiếu nước, Phiếu nước + bánh, Phiếu nước + hạt đổi qua lại được với nhau, cả hai chiều.
-   Giữ món nước và nóng/đá đã chọn, thêm hoặc bỏ loại bánh, tính lại giá theo menu hiện tại. */
-const TICKET_SWAP=["phieu nuoc","phieu nuoc + banh","phieu nuoc + hat"];
-const ticketExtra=n=>{ const x=String(n||"").split("+")[1]; return x?x.trim():""; };   /* phần đi kèm phiếu: "bánh", "hạt" hoặc rỗng */
-function ticketTargets(i){ const m=S.menu[i.menuId]; if(!m||!TICKET_SWAP.includes(normVi(m.name))) return [];
-  return Object.values(S.menu).filter(x=>x.id!==m.id&&x.available!==false&&TICKET_SWAP.includes(normVi(x.name))); }
+/* Đổi phiếu (chỉ Quản lý, tức tài khoản Dream): năm loại phiếu đổi qua lại được với nhau, chiều nào cũng được:
+   Phiếu nước, Phiếu nước + bánh, Phiếu nước + hạt, Phiếu trẻ em, Phiếu nước thêm.
+   Giữ món nước và nóng/đá đã chọn, thêm hoặc bỏ loại bánh, tính lại giá theo menu hiện tại.
+   Nhận loại phiếu theo tên món, bỏ qua dấu, khoảng trắng và dấu "+" (giống lúc đổi giá menu 24/12). */
+const ticketKey=n=>{ const k=String(n||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/[^a-z0-9]/g,"");
+  return k==="phieunuoc"?"nuoc":k==="phieunuocbanh"?"banh":k==="phieunuochat"?"hat":k==="phieunuocthem"?"them":(k.startsWith("phieutreem")||k.startsWith("phieunuoctreem"))?"treem":""; };
+const ticketExtra=n=>({banh:"bánh",hat:"hạt"})[ticketKey(n)]||"";   /* phần đi kèm phiếu, để nhắc quầy mang ra */
+function ticketTargets(i){ const m=S.menu[i.menuId]; if(!m||!ticketKey(m.name)) return [];
+  return Object.values(S.menu).filter(x=>x.id!==m.id&&x.available!==false&&ticketKey(x.name)&&ticketKey(x.name)!==ticketKey(m.name)).sort((x,y)=>(x.sort||0)-(y.sort||0)); }
 function openTicketSwap(t,i){
   const targets=ticketTargets(i); if(!targets.length) return;
   sheetKind="swap"; const sh=$("#sheet"); sh.className="sheet"; sh.innerHTML="";
@@ -733,7 +736,7 @@ function openTicketSwap(t,i){
       if(cur.pay||copy) await quiet(put("tables",t.id,{...cur,pay:null,...(copy?{disc:{...cur.disc,ip:{...ip,[nid]:ip[i.id]}}}:{}),changedAt:now})); }
     closeSheet();
     const added=p.opts.filter(o=>!(i.opts||[]).some(x=>x.name===o.name)).map(o=>o.name);
-    const ex=ticketExtra(tm.name), bring=added.length?added.join(", "):(ex&&normVi(ex)!==normVi(ticketExtra(i.name))?ex:"");   /* phiếu có hạt không có tuỳ chọn riêng nên nhắc theo tên phiếu */
+    const ex=ticketExtra(tm.name), src=S.menu[i.menuId], bring=added.length?added.join(", "):(ex&&ex!==ticketExtra(src?src.name:i.name)?ex:"");   /* phiếu có hạt không có tuỳ chọn riêng nên nhắc theo tên phiếu */
     toast("Đã đổi "+n+" phiếu sang "+tm.name+" · "+money(p.price)+(bring&&i.state!=="new"?" · nhớ báo quầy mang "+bring+" ra":"")); };
   const row=el("div","row"); row.append(saveB, btn("Huỷ","ghost",()=>openOrder(S.tables[t.id]))); sh.append(row); $("#scrim").hidden=false; draw();
 }
