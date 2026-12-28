@@ -59,6 +59,7 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - Tháng chưa hết: doanh thu, lịch làm, lịch diễn, phiếu chi tính đến hôm nay; các khoản cố định tính cả tháng.
 
 ## Bếp & pha chế: hai nút trên từng món (28/12/2026)
-- "Cần bưng ra": món thành `done`, dòng món xanh lá, vẫn nằm trên màn hình bếp; bấm lại thì trở về Mới.
-- "Xong món": món thành `served` và rời khỏi màn hình bếp. Phiếu từ hai món trở lên có thêm "Xong cả phiếu".
-- Phiếu còn món phải làm xếp trước, phiếu đã xanh hết xếp sau.
+- Món mới: dòng trắng. Bếp làm xong bấm "Cần bưng món": món thành `done`, dòng xanh lá; bấm lại thì trở về trắng.
+- Phục vụ bưng ra rồi bấm "Xong món": món thành `served` và rời màn hình bếp. Món còn trắng thì nút này bị khoá.
+- Phiếu từ hai món: nút cuối là "Cần bưng cả phiếu", khi cả phiếu đã xanh thì đổi thành "Xong cả phiếu".
+- Phiếu còn món trắng xếp trước, phiếu đã xanh hết xếp sau.
