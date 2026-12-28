@@ -45,7 +45,7 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 ## Phiếu chi: tên, số lượng, loại chi, giá tiền, có tốn tiền két hay không (27/12/2026)
 - Form Phiếu chi (Ca & thu chi) nhập theo thứ tự: Tên, Số lượng (chữ tự do, vd "2 bịch", có thể bỏ trống), Loại chi, Giá tiền (tổng đã trả), rồi bắt buộc chọn "Chi tốn tiền từ két" hay "Chi không tốn tiền két".
 - Phiếu lưu thêm `name`, `qty`, `till`; `note` = tên (số lượng) để báo cáo và CSV cũ vẫn đọc được.
-- Từ két: gắn vào ca đang mở (`shiftId`) nên trừ vào tiền phải có trong két; chưa mở ca thì không cho lưu. Không tốn tiền két: `shiftId` rỗng, không trừ két, giá tiền có thể để trống (0đ); vẫn tính vào tổng chi của ngày như các phiếu "ngoài két" trước đây.
+- Từ két: gắn vào ca đang mở (`shiftId`) nên trừ vào tiền phải có trong két; chưa mở ca thì không cho lưu. Không tốn tiền két: `shiftId` rỗng, không trừ két, giá tiền có thể để trống (0đ); không cộng vào tổng chi của ngày, báo cáo và lời lỗ tháng (sửa 28/12, `expFree`); vẫn hiện trong danh sách.
 - Danh sách phiếu chi: dòng trên là tên · số lượng và giá tiền, dòng dưới là loại chi, giờ, người ghi, nhãn "Từ két" hoặc "Không trừ két" (`expTill`; phiếu cũ suy ra từ việc có gắn ca hay không). Ô "Đã chi" tách hai phần khi có phiếu không trừ két.
 
 ## Lời lỗ tháng (28/12/2026)

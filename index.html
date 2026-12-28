@@ -1101,6 +1101,8 @@ function shiftTotals(sh){
   return {count:bills.length, cash, transfer:by("transfer"), card:by("card"), total:bills.reduce((s,b)=>s+b.total,0), exp, expected:(sh.openingCash||0)+cash-exp};
 }
 /* Phiếu chi có tốn tiền két hay không: phiếu mới ghi rõ (till), phiếu cũ thì theo việc có gắn với ca hay không. */
+/* Phiếu chọn "Chi không tốn tiền két" (till=false) chỉ để ghi nhớ: không cộng vào bất kỳ tổng chi nào (ngày, báo cáo, lời lỗ). */
+const expFree = e => e.till===false;
 const expTill = e => e.till!=null ? !!e.till : !!e.shiftId;
 const EXP_CATS=["Nguyên liệu pha chế","Dụng cụ vệ sinh & tiêu dùng","Tiền điện","Tiền nước","Tiền mạng","Nhận hàng (chú Dream)","Nhận hàng (chú Vũ)","Trả band nhạc","Tiền cúng","Khác"];
 const DENOMS=[500000,200000,100000,50000,20000,10000,5000,2000,1000];
@@ -1228,12 +1230,12 @@ function renderCash(v){
   const today=bizKey(), bills=Object.values(S.bills).filter(b=>b.day===today).sort((a,b)=>b.paidAt-a.paidAt);
   const valid=bills.filter(b=>!b.void), total=valid.reduce((s,b)=>s+b.total,0);
   const by=m=>valid.filter(b=>b.method===m).reduce((s,b)=>s+b.total,0);
-  const exps=Object.values(S.expenses).filter(e=>e.day===today).sort((a,b)=>b.at-a.at), expTotal=exps.reduce((s,e)=>s+e.amount,0);
+  const exps=Object.values(S.expenses).filter(e=>e.day===today).sort((a,b)=>b.at-a.at), paidExps=exps.filter(e=>!expFree(e)), expTotal=paidExps.reduce((s,e)=>s+e.amount,0), freeTotal=exps.filter(expFree).reduce((s,e)=>s+e.amount,0);
   v.append(Object.assign(el("div","label","Hôm nay · "+new Date().toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric"})),{style:"margin:4px 0 10px"}));
   const k=el("div","kpis");
   [["Doanh thu",money(total)],["Hoá đơn",valid.length],["Tiền mặt",money(by("cash"))],["Chuyển khoản",money(by("transfer"))],["Thẻ",money(by("card"))],["Đã chi",money(expTotal),"neg"]]
     .forEach(([l,val,c])=>{ const d=el("div","kpi"+(c?" "+c:"")); d.append(el("span","small",l), el("b",null,val));
-      if(l==="Đã chi"){ const off=exps.filter(e=>!expTill(e)).reduce((s,e)=>s+e.amount,0); if(off) d.append(el("span","small","Từ két "+money(expTotal-off)+" · không trừ két "+money(off))); }
+      if(l==="Đã chi"){ const off=paidExps.filter(e=>!expTill(e)).reduce((s,e)=>s+e.amount,0); if(off) d.append(el("span","small","Từ két "+money(expTotal-off)+" · ngoài két "+money(off))); if(freeTotal) d.append(el("span","small","Chưa gồm "+money(freeTotal)+" chi không tốn tiền")); }
       k.append(d); });
   v.append(k);
   const open=tablesList().map(t=>sumItems(unbilled(t.id))).reduce((a,b)=>a+b,0);
@@ -1444,7 +1446,7 @@ async function loadReport(){
     const [bills,exps,voids,moves,shows,shifts,rota,band]=await Promise.all([fetchRange("bills","paidAt",+a+BIZ_MS,+b+BIZ_MS), fetchRange("expenses","at",+a+BIZ_MS,+b+BIZ_MS), fetchRange("voids","at",+a+BIZ_MS,+b+BIZ_MS), fetchRange("stockmoves","at",+a+BIZ_MS,+b+BIZ_MS), fetchShows(dayKey(a),dayKey(b)), fetchRange("shifts","openedAt",+a,+b+BIZ_MS), fetchRange("rota","ts",+a,+b).catch(()=>[]), fetchRange("bandrota","ts",+a,+b).catch(()=>[])]);
     const arch=Object.values(S.archive).filter(x=>{ const m0=new Date(x.month+"-01T00:00"), m1=new Date(m0.getFullYear(),m0.getMonth()+1,1); return m0<b && m1>a; });
     const archived=new Set(arch.map(x=>x.month));
-    R.data={a,b,bills:bills.filter(x=>!archived.has(x.day.slice(0,7))),exps,voids,arch,waste:moves.filter(m=>m.type==="waste"),shows,shifts,rota,band};
+    R.data={a,b,bills:bills.filter(x=>!archived.has(x.day.slice(0,7))),exps:exps.filter(e=>!expFree(e)),freeExps:exps.filter(expFree),voids,arch,waste:moves.filter(m=>m.type==="waste"),shows,shifts,rota,band};
   }catch(e){ R.err="Không tải được báo cáo ("+(e?.code||"lỗi")+"). Thử lại sau ít phút."; R.data=null; }
   R.loading=false; render();
 }
@@ -1709,7 +1711,8 @@ function renderReport(v){
     c.append(lst);
     { const bc={}; D.exps.forEach(x=>{ const k=x.cat||"Chưa phân loại"; bc[k]=(bc[k]||0)+x.amount; }); if(D.exps.length) c.append(el("div","label","Chi theo loại"), hbars(Object.entries(bc).sort((a,b)=>b[1]-a[1]), money)); }
     if(D.voids.length){ const d=el("details","more"); d.append(el("summary",null,"Xem món bị huỷ")); D.voids.sort((a,b)=>b.at-a.at).slice(0,50).forEach(x=>d.append(el("div","small",new Date(x.at).toLocaleString("vi-VN")+" · bàn "+x.tableLabel+" · "+x.qty+"× "+x.name+" · "+x.by+(x.reason?" · "+x.reason:"")))); c.append(d); }
-    if(D.exps.length){ const d=el("details","more"); d.append(el("summary",null,"Xem phiếu chi")); D.exps.sort((a,b)=>b.at-a.at).forEach(x=>d.append(el("div","small",new Date(x.at).toLocaleString("vi-VN")+" · "+x.note+" · "+x.by+" · "+money(x.amount)))); c.append(d); }
+    const fx=D.freeExps||[]; if(fx.length) c.append(el("div","small","Không cộng vào tổng: "+fx.length+" phiếu chi không tốn tiền · "+money(fx.reduce((t,e)=>t+e.amount,0))));
+    if(D.exps.length||fx.length){ const d=el("details","more"); d.append(el("summary",null,"Xem phiếu chi")); [...D.exps,...fx].sort((a,b)=>b.at-a.at).forEach(x=>d.append(el("div","small",new Date(x.at).toLocaleString("vi-VN")+" · "+x.note+" · "+x.by+" · "+money(x.amount)+(expFree(x)?" · không tốn tiền, không tính":"")))); c.append(d); }
     cards.append(c); }
   if((D.shows||[]).length){ const c=el("section","card"); c.append(el("h2",null,"Theo đêm nhạc"));
     const showDays=new Set(D.shows.map(s=>s.date)); const other=Object.entries(A.byDay).filter(([d,x])=>!showDays.has(d) && x>0).map(x=>x[1]); const avg=other.length?other.reduce((a,b)=>a+b,0)/other.length:0;
@@ -1728,6 +1731,7 @@ function exportCsv(D){
   const rows=[["Ngày","Giờ","Số HĐ","Bàn","Thu ngân","Hình thức","Món","Nhóm","SL","Đơn giá","Thành tiền","Giảm giá HĐ","Tổng HĐ","Trạng thái"]];
   D.bills.sort((a,b)=>a.paidAt-b.paidAt).forEach(b=>b.lines.forEach((l,i)=>rows.push([b.day,hm(b.paidAt),b.code,b.tableLabel,b.by,METHODS[b.method],l.name+(l.opt?" ("+l.opt+")":""),l.cat,l.qty,l.price,l.qty*l.price,i?"":b.discount||0,i?"":b.total,b.void?"Đã huỷ":"Hợp lệ"])));
   D.exps.forEach(e=>rows.push([e.day,hm(e.at),"","",e.by,"Phiếu chi",e.note,"",1,-e.amount,-e.amount,"","","Chi"]));
+  (D.freeExps||[]).forEach(e=>rows.push([e.day,hm(e.at),"","",e.by,"Phiếu chi",e.note+" (không tốn tiền két, "+money(e.amount)+")","",1,0,0,"","","Chi không tính"]));
   saveFile("bao-cao-"+dayKey(D.a)+"-den-"+dayKey(new Date(+D.b-864e5))+".csv", csv(rows), "Đã xuất file, mở bằng Excel hoặc Google Sheets");
 }
 
