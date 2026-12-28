@@ -67,3 +67,6 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 ## Sửa tiền cuối ca (28/12/2026)
 - Quản lý sửa tiền đếm cuối ca của ca đã đóng ở Báo cáo → Đối chiếu tiền két ("Sửa cuối ca") hoặc Ca & thu chi ("Sửa tiền cuối ca"). Bắt buộc ghi lý do; lưu `closingEdits` (số cũ, số mới, người, lý do).
 - Ca kế tiếp có `prevShiftId` trỏ tới ca này thì `prevClosing` được cập nhật theo.
+
+## Ghi chú theo ngày trong báo cáo (28/12/2026)
+- Báo cáo → Đối chiếu tiền két: nút "Ghi chú" cạnh "Xoá ca" (Quản lý). Lưu ở `daynotes/<năm-tháng-ngày>`, không gắn vào ca nên xoá ca vẫn còn; có cột riêng trong CSV đối chiếu két.
