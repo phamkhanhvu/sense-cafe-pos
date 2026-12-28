@@ -215,6 +215,18 @@ nav.tabs .badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 6p
 .chip[aria-pressed="true"]{background:var(--fg);color:#fff;border-color:var(--fg)}
 .tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start}
 .ticket{background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.kitem{border-bottom:1px solid var(--line)}
+.kitem:last-child{border-bottom:0}
+.kitem .tline{border-bottom:0}
+.kitem.out{background:#1f8a3b;color:#fff}
+.kitem.out .small,.kitem.out .opt{color:#fff}
+.kacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 12px}
+.kacts button{min-height:46px;font-weight:600}
+.kacts .kout{border:2px solid #1f8a3b;color:#1a7331;background:#fff}
+.kacts .kout[aria-pressed="true"]{background:#fff;color:#1a7331;border-color:#fff}
+.ticket.ready,.ticket.ready .thead{border-color:#1a7331}
+.ticket.ready .thead{background:#1a7331;color:#fff}
+.ticket.ready .thead .small{color:#fff}
 .ticket.late{border-color:var(--danger)}
 .ticket.late .thead{background:var(--danger);color:#fff}
 .thead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 12px;background:var(--fg);color:#fff}
@@ -1042,35 +1054,39 @@ function renderTables(v){
 }
 
 /* ================= view: Bếp & pha chế ================= */
+/* Mỗi món có 2 nút: "Cần bưng ra" (dòng món chuyển xanh lá, bấm lại để bỏ) và "Xong món" (món rời khỏi màn hình bếp). */
 function renderKitchen(v){
   const bar=el("div","kbar"), ch=el("div","chips");
   [["all","Tất cả"],["bar","Pha chế"],["bep","Bếp"]].forEach(([k,l])=>{ const b=btn(l,"chip",()=>{kStation=k;render();}); b.setAttribute("aria-pressed",String(kStation===k)); ch.append(b); });
-  bar.append(ch, el("span","small","Bấm từng món để chuyển: Mới → Đang làm → Xong"));
+  bar.append(ch, el("span","small","Làm xong bấm Cần bưng ra, món chuyển xanh lá. Đã bưng ra bấm Xong món, món sẽ mất."));
   v.append(bar);
-  const active=Object.values(S.items).filter(i=>(i.state==="new"||i.state==="making") && (kStation==="all"||i.station===kStation));
+  const todo=i=>i.state==="new"||i.state==="making";
+  const active=Object.values(S.items).filter(i=>(todo(i)||i.state==="done") && (kStation==="all"||i.station===kStation));
   const groups={}; active.forEach(i=>{ (groups[i.batch] ||= []).push(i); });
-  const tickets=Object.values(groups).sort((a,b)=>a[0].at-b[0].at);
+  const tickets=Object.values(groups).map(l=>l.sort((a,b)=>a.at-b.at)).sort((a,b)=>(b.some(todo)-a.some(todo))||(a[0].at-b[0].at));   /* phiếu còn món phải làm lên trước, phiếu xanh hết xuống dưới */
   if(!tickets.length){ const e=el("div","empty","Không có món nào cần làm. Món mới gửi từ màn hình Bàn sẽ hiện ở đây."); e.style.marginTop="14px"; v.append(e); }
   const wrap=el("div","tickets"); wrap.style.marginTop="14px";
+  const off=!me||!canWrite;
   tickets.forEach(list=>{
-    list.sort((a,b)=>a.at-b.at);
-    const f=list[0], age=Math.floor((Date.now()-f.at)/60000), firstBatch=tableItems(f.tableId)[0]?.batch;
-    const tk=el("article","ticket"+(age>=10?" late":""));
+    const f=list[0], left0=list.some(todo), age=Math.floor((Date.now()-f.at)/60000), firstBatch=tableItems(f.tableId)[0]?.batch;
+    const tk=el("article","ticket"+(!left0?" ready":age>=10?" late":""));
     const th=el("div","thead"), left=el("div"); left.append(el("b",null,"Bàn "+f.tableLabel));
     if(firstBatch && firstBatch!==f.batch){ const tg=el("span","tag","Gọi thêm"); tg.style.marginLeft="8px"; left.append(tg); }
     th.append(left, el("span","small", mins(f.at)+" · "+hm(f.at))); tk.append(th);
     list.forEach(i=>{
-      const b=btn("","tline",()=>setItemState(i, NEXT[i.state])); b.disabled=!me||!canWrite;
+      const out=i.state==="done", box=el("div","kitem"+(out?" out":"")), ln=el("div","tline");
       const n=el("span","n"); n.append(el("strong",null,i.name)); if(i.opts?.length) n.append(el("span","opt",optLabel(i.opts))); if(i.note) n.append(el("em",null,"Ghi chú: "+i.note));
       if(kStation==="all") n.append(el("span","small"," "+STATIONS[i.station||"bar"]));
-      b.append(el("span","q"+(i.qty>1?" multi":""),i.qty+"×"), n, el("span","st st-"+i.state, ITEM_ST[i.state])); tk.append(b);
+      ln.append(el("span","q"+(i.qty>1?" multi":""),i.qty+"×"), n); if(i.state==="making") ln.append(el("span","st st-making",ITEM_ST.making));
+      const acts=el("div","kacts");
+      const b1=btn("Cần bưng ra","kout",()=>setItemState(i, out?"new":"done")); b1.setAttribute("aria-pressed",String(out));
+      const b2=btn("Xong món","primary",()=>setItemState(i,"served"));
+      b1.disabled=b2.disabled=off; acts.append(b1,b2); box.append(ln,acts); tk.append(box);
     });
-    const ft=el("div","tfoot"); const all=btn("Xong cả phiếu","primary",async()=>{ for(const i of list) await setItemState(i,"done"); toast("Bàn "+f.tableLabel+": món đã xong, chờ mang ra"); });
-    all.disabled=!me||!canWrite; ft.append(all); tk.append(ft); wrap.append(tk);
+    if(list.length>1){ const ft=el("div","tfoot"), all=btn("Xong cả phiếu","",async()=>{ for(const i of list) await setItemState(S.items[i.id]||i,"served"); toast("Bàn "+f.tableLabel+": đã xong cả phiếu"); }); all.disabled=off; ft.append(all); tk.append(ft); }
+    wrap.append(tk);
   });
   if(tickets.length) v.append(wrap);
-  const ready=Object.values(S.items).filter(i=>i.state==="done" && (kStation==="all"||i.station===kStation));
-  if(ready.length){ const s=el("div","small","Chờ phục vụ mang ra: "+ready.map(i=>"bàn "+i.tableLabel+" ("+i.qty+"× "+i.name+")").join(", ")); s.style.marginTop="14px"; v.append(s); }
 }
 
 /* ================= view: Menu ================= */

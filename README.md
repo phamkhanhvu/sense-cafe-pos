@@ -57,3 +57,8 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
   - Điện, nước và chi phí cố định khác: Quản lý nhập cho từng tháng qua nút "Nhập điện, nước tháng …" (lưu ở `monthcosts/<năm-tháng>`). Chưa nhập điện/nước thì lấy theo phiếu chi cùng loại, không có thì báo "chưa nhập".
   - Phiếu chi loại Trả band nhạc, Tiền mạng, Tiền điện, Tiền nước không cộng vào "Phiếu chi khác" vì đã có dòng riêng (tránh tính hai lần).
 - Tháng chưa hết: doanh thu, lịch làm, lịch diễn, phiếu chi tính đến hôm nay; các khoản cố định tính cả tháng.
+
+## Bếp & pha chế: hai nút trên từng món (28/12/2026)
+- "Cần bưng ra": món thành `done`, dòng món xanh lá, vẫn nằm trên màn hình bếp; bấm lại thì trở về Mới.
+- "Xong món": món thành `served` và rời khỏi màn hình bếp. Phiếu từ hai món trở lên có thêm "Xong cả phiếu".
+- Phiếu còn món phải làm xếp trước, phiếu đã xanh hết xếp sau.
