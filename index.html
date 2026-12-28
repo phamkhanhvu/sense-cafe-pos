@@ -1146,6 +1146,30 @@ function denomCounter(target, onChange){
   ins.forEach(([m,i])=>i.oninput=calc); d.append(g,tot);
   return {el:d, get:()=>{ const o={}; ins.forEach(([m,i])=>{ if(num(i.value)) o[m]=num(i.value); }); return o; }};
 }
+/* Sửa tiền cuối ca đã đóng: chỉ Quản lý (Dream). Giữ lại số cũ và lý do; ca kế tiếp đang so tiền đầu ca với ca này thì cập nhật số so theo. */
+function openClosingEdit(sh){
+  if(!can("settings")||!sh.closedAt) return;
+  sheetKind="closeedit"; const s=$("#sheet"); s.className="sheet"; s.innerHTML="";
+  s.append(Object.assign(el("h3",null,"Sửa tiền cuối ca"),{id:"sheetTitle"}));
+  const need=sh.expectedCash||0, n=(sh.closingEdits||[]).length;
+  s.append(el("div","small","Ca "+fmtDate(sh.day||dayKey(new Date(sh.openedAt)))+" · đang ghi "+money(sh.countedCash||0)+(n?" (đã sửa "+n+" lần)":"")+" · phải có "+money(need)+"."));
+  const cc=inp("closeEdit","", sh.countedCash||"","numeric"), res=el("div","label");
+  const upd=()=>{ if(cc.value.trim()===""){ res.textContent=""; return; } const d=num(cc.value)-need; res.textContent=d===0?"Khớp két":(d>0?"Dư ":"Thiếu ")+money(Math.abs(d)); res.className="label "+(d?"danger":""); res.style.color=d?"var(--danger)":"var(--good)"; };
+  cc.oninput=upd; const dc=denomCounter(cc, upd); upd();
+  s.append(field("Tiền cuối ca đúng (đ)",cc), res, dc.el);
+  const nt=inp("closeEditNote","Lý do sửa, vd: đếm nhầm tờ 500k"); s.append(field("Lý do",nt));
+  const err=el("div","err"); s.append(err);
+  const row=el("div","row"); row.append(btn("Lưu","primary",async()=>{
+    const v=num(cc.value), old=sh.countedCash||0; if(cc.value.trim()===""||v<0){ err.textContent="Nhập số tiền cuối ca."; return; }
+    if(v===old){ err.textContent="Số này giống số đang ghi, chưa có gì để sửa."; return; }
+    if(!nt.value.trim()){ err.textContent="Ghi lý do sửa để đối chiếu sau này."; return; }
+    const bd=dc.get(), nsh={...sh,countedCash:v,closingBreakdown:Object.keys(bd).length?bd:null,closingEdits:[...(sh.closingEdits||[]),{at:Date.now(),by:me.name,from:old,to:v,note:nt.value.trim()}]};
+    const rs=(R.data&&R.data.shifts)||[], next=[...new Map([...rs,...shiftPool()].map(x=>[x.id,x])).values()].filter(x=>x.prevShiftId===sh.id).map(x=>({...x,prevClosing:v}));
+    closeSheet();
+    for(const x of [nsh,...next]){ await quiet(put("shifts",x.id,x)); if(S.recent&&S.recent[x.id]) S.recent[x.id]=x; const i=rs.findIndex(z=>z.id===x.id); if(i>=0) rs[i]=x; }
+    render(); toast("Đã sửa tiền cuối ca: "+money(v)); }), btn("Huỷ","ghost",closeSheet));
+  s.append(row); $("#scrim").hidden=false; cc.focus();
+}
 function openOpeningEdit(sh, ck){
   sheetKind="openedit"; const s=$("#sheet"); s.className="sheet"; s.innerHTML="";
   s.append(Object.assign(el("h3",null,"Sửa tiền đầu ca"),{id:"sheetTitle"}));
@@ -1308,7 +1332,8 @@ function renderCash(v){
   closed.forEach(s=>{ const d=(s.countedCash||0)-(s.expectedCash||0);
     sc.append(el("div","small", "Ca "+hm(s.openedAt)+"–"+hm(s.closedAt)+" ("+s.openedBy+"): "+s.billCount+" HĐ, két "+money(s.countedCash)+(d===0?" · khớp":" · "+(d>0?"dư ":"thiếu ")+money(Math.abs(d)))+(s.note?" · "+s.note:"")));
     { const ck=openCheck(s); if(ck&&ck.diff) sc.append(el("div","small danger","Đầu ca "+money(s.openingCash||0)+" lệch "+gapText(ck.diff)+" so với chốt ca trước ("+money(ck.prev)+")"+(s.openingNote?" · "+s.openingNote:""))); }
-    const b1=breakdownBox(s.openingBreakdown,"Tiền đầu ca đã đếm ("+money(s.openingCash)+")",false), b2=breakdownBox(s.closingBreakdown,"Tiền cuối ca đã đếm ("+money(s.countedCash)+")",false); if(b1) sc.append(b1); if(b2) sc.append(b2); });
+    const b1=breakdownBox(s.openingBreakdown,"Tiền đầu ca đã đếm ("+money(s.openingCash)+")",false), b2=breakdownBox(s.closingBreakdown,"Tiền cuối ca đã đếm ("+money(s.countedCash)+")",false); if(b1) sc.append(b1); if(b2) sc.append(b2);
+    if(can("settings")) sc.append(btn("Sửa tiền cuối ca","ghost",()=>openClosingEdit(s))); });
   cards.append(sc);
   { const col=el("div","stack"); col.style.gap="16px"; col.append(seedUsageCard(today), ticketSummaryCard(today)); cards.append(col); }
   // expense card
@@ -1656,8 +1681,8 @@ function renderReport(v){
           let res, cls="", diff="";
           if(!closed){ res="Ca chưa đóng"; cls="small"; } else { const d=(got||0)-need; diff=d; if(d===0) res="Khớp két"; else { res=(d>0?"Dư ":"Thiếu ")+money(Math.abs(d)); cls="danger"; nBad++; } }
           const ck=openCheck(s,pool), ob=!!(ck&&ck.diff), obText=ob?"Đầu ca lệch "+gapText(ck.diff)+" so với chốt ca trước ("+money(ck.prev)+")"+(s.openingNote?", lý do: "+s.openingNote:""):""; if(ob) nOpen++;
-          const notes=[s.note, ...(xo?["Phiếu chi ngoài két "+money(xo)+" không trừ vào tiền két"]:[]), ...(s.openingEdits||[]).map(e=>"Sửa đầu ca "+money(e.from)+" → "+money(e.to)+" ("+e.note+")")].filter(Boolean);
-          const r=el("tr"); r.innerHTML=`<td>${ds}</td><td class="small">${hm(s.openedAt)}${closed?"–"+hm(s.closedAt):" (đang mở)"}<br>${esc(s.openedBy||"")}</td><td class="r${ob?" danger":""}">${ob?"<b>"+money(s.openingCash||0)+"</b>":money(s.openingCash||0)}</td><td class="r">${money(cash)}</td><td class="r">${xo?"−"+money(exp+xo):"−"+money(exp)}${xo?`<br><span class="small">gồm ${money(xo)} phiếu chi ngoài két</span>`:""}</td><td class="r">${money(need)}</td><td class="r"><b>${closed?money(got||0):"–"}</b></td><td><span class="${cls}"><b>${res}</b></span>${ob?`<br><span class="small danger"><b>${esc(obText)}</b></span>`:""}${notes.length?`<br><span class="small">${esc(notes.join(" · "))}</span>`:""}${si===ss.length-1?seedHtml:""}</td>`; if(can("settings")){ const eb=btn("Sửa đầu ca","ghost",()=>openOpeningEdit(s,ck)); eb.style.marginTop="4px"; const xb=btn("Xoá ca","ghost danger",async()=>{ const when=hm(s.openedAt)+(s.closedAt?"–"+hm(s.closedAt):"")+" ngày "+ds; if(!confirm("Xoá vĩnh viễn ca "+when+" ("+(s.openedBy||"")+", đầu ca "+money(s.openingCash||0)+")?\nHoá đơn và phiếu chi trong ca KHÔNG bị xoá, nhưng ca này sẽ biến mất khỏi đối chiếu két. Không hoàn tác được.")) return; await quiet(del("shifts",s.id)); if(R.data&&R.data.shifts) R.data.shifts=R.data.shifts.filter(z=>z.id!==s.id); render(); toast("Đã xoá ca "+when); }); xb.style.marginTop="4px"; r.lastElementChild.append(el("br"),eb,xb); } tb.append(r);
+          const notes=[s.note, ...(xo?["Phiếu chi ngoài két "+money(xo)+" không trừ vào tiền két"]:[]), ...(s.openingEdits||[]).map(e=>"Sửa đầu ca "+money(e.from)+" → "+money(e.to)+" ("+e.note+")"), ...(s.closingEdits||[]).map(e=>"Sửa cuối ca "+money(e.from)+" → "+money(e.to)+" ("+e.by+": "+e.note+")")].filter(Boolean);
+          const r=el("tr"); r.innerHTML=`<td>${ds}</td><td class="small">${hm(s.openedAt)}${closed?"–"+hm(s.closedAt):" (đang mở)"}<br>${esc(s.openedBy||"")}</td><td class="r${ob?" danger":""}">${ob?"<b>"+money(s.openingCash||0)+"</b>":money(s.openingCash||0)}</td><td class="r">${money(cash)}</td><td class="r">${xo?"−"+money(exp+xo):"−"+money(exp)}${xo?`<br><span class="small">gồm ${money(xo)} phiếu chi ngoài két</span>`:""}</td><td class="r">${money(need)}</td><td class="r"><b>${closed?money(got||0):"–"}</b></td><td><span class="${cls}"><b>${res}</b></span>${ob?`<br><span class="small danger"><b>${esc(obText)}</b></span>`:""}${notes.length?`<br><span class="small">${esc(notes.join(" · "))}</span>`:""}${si===ss.length-1?seedHtml:""}</td>`; if(can("settings")){ const eb=btn("Sửa đầu ca","ghost",()=>openOpeningEdit(s,ck)); eb.style.marginTop="4px"; const xb=btn("Xoá ca","ghost danger",async()=>{ const when=hm(s.openedAt)+(s.closedAt?"–"+hm(s.closedAt):"")+" ngày "+ds; if(!confirm("Xoá vĩnh viễn ca "+when+" ("+(s.openedBy||"")+", đầu ca "+money(s.openingCash||0)+")?\nHoá đơn và phiếu chi trong ca KHÔNG bị xoá, nhưng ca này sẽ biến mất khỏi đối chiếu két. Không hoàn tác được.")) return; await quiet(del("shifts",s.id)); if(R.data&&R.data.shifts) R.data.shifts=R.data.shifts.filter(z=>z.id!==s.id); render(); toast("Đã xoá ca "+when); }); xb.style.marginTop="4px"; r.lastElementChild.append(el("br"),eb); if(closed){ const cb=btn("Sửa cuối ca","ghost",()=>openClosingEdit(s)); cb.style.marginTop="4px"; r.lastElementChild.append(cb); } r.lastElementChild.append(xb); } tb.append(r);
           csv.push([ds,hm(s.openedAt)+(closed?"–"+hm(s.closedAt):""),s.openedBy||"",s.openingCash||0,cash,oth,exp+xo,need,closed?got||0:"",diff,res,[obText,...notes].filter(Boolean).join(" · "),si===ss.length-1?sr.t:""]); }); });
       t.append(tb); sc.append(t);
       c.append(el("div",nBad?"note warn":"note ok",nBad?"Có "+nBad+" ca/ngày lệch hoặc thiếu đối chiếu trong kỳ này.":nOpen?"Lúc đóng ca, mọi ca trong kỳ đều khớp két.":"Mọi ca trong kỳ đều khớp két."));

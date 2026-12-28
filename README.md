@@ -63,3 +63,7 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 - Phục vụ bưng ra rồi bấm "Xong món": món thành `served` và rời màn hình bếp. Món còn trắng thì nút này bị khoá.
 - Phiếu từ hai món: nút cuối là "Cần bưng cả phiếu", khi cả phiếu đã xanh thì đổi thành "Xong cả phiếu".
 - Phiếu còn món trắng xếp trước, phiếu đã xanh hết xếp sau.
+
+## Sửa tiền cuối ca (28/12/2026)
+- Quản lý sửa tiền đếm cuối ca của ca đã đóng ở Báo cáo → Đối chiếu tiền két ("Sửa cuối ca") hoặc Ca & thu chi ("Sửa tiền cuối ca"). Bắt buộc ghi lý do; lưu `closingEdits` (số cũ, số mới, người, lý do).
+- Ca kế tiếp có `prevShiftId` trỏ tới ca này thì `prevClosing` được cập nhật theo.
