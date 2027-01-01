@@ -74,3 +74,4 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 ## Phụ thu ngày lễ (01/01/2027)
 - Bảng `SURCHARGE` (ngày bán hàng → %): 01/01/2027 10%, 02 và 03/01/2027 5%; hết ngày tự về giá thường. Tính sau giảm giá, không tính tiền ủng hộ ca sĩ, làm tròn xuống 1.000đ.
 - Hoá đơn lưu `surcharge` {pct,name,amt}; `total` đã gồm phụ thu. Bàn đã in hoá đơn mà không đổi món thì giữ mức trên tờ đã in (`t.pay.calc.sur`).
+- Trong các ngày này bill in kèm hoa mai anh đào, "Chúc mừng năm mới" và lời chúc cuối bill (`festHead`, `festRule`); hết ngày tự về mẫu thường.
