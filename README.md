@@ -70,3 +70,7 @@ Mục "Sơ đồ đặt bàn" (Quản lý, Thu ngân, Phục vụ) vẽ lại s�
 
 ## Ghi chú theo ngày trong báo cáo (28/12/2026)
 - Báo cáo → Đối chiếu tiền két: nút "Ghi chú" cạnh "Xoá ca" (Quản lý). Lưu ở `daynotes/<năm-tháng-ngày>`, không gắn vào ca nên xoá ca vẫn còn; có cột riêng trong CSV đối chiếu két.
+
+## Phụ thu ngày lễ (01/01/2027)
+- Bảng `SURCHARGE` (ngày bán hàng → %): 01/01/2027 10%, 02 và 03/01/2027 5%; hết ngày tự về giá thường. Tính sau giảm giá, không tính tiền ủng hộ ca sĩ, làm tròn xuống 1.000đ.
+- Hoá đơn lưu `surcharge` {pct,name,amt}; `total` đã gồm phụ thu. Bàn đã in hoá đơn mà không đổi món thì giữ mức trên tờ đã in (`t.pay.calc.sur`).

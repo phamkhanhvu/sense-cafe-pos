@@ -797,18 +797,30 @@ async function saveFile(filename, data, okMsg){
 const newRef=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>"23456789ABCDEFGHJKMNPQRSTUVWXYZ"[b%31]).join("");
 const r1k=x=>Math.round(x/1000)*1000;
 function itemDisc(its,ip){ return (its||[]).reduce((a,i)=>{ const p=ip&&ip[i.id]; return a+(p>0?Math.min(i.price*i.qty,r1k(i.price*i.qty*p/100)):0); },0); }
-function billCalc(its,t){
+/* Phụ thu ngày lễ theo ngày bán hàng (sang ngày lúc 5h sáng). Thêm ngày lễ khác thì thêm dòng vào đây.
+   Tính trên số tiền sau giảm giá, không tính vào tiền ủng hộ ca sĩ, làm tròn xuống 1.000đ. */
+const SURCHARGE={"2027-01-01":{pct:10,name:"Phụ thu Tết Dương lịch"},"2027-01-02":{pct:5,name:"Phụ thu Tết Dương lịch"},"2027-01-03":{pct:5,name:"Phụ thu Tết Dương lịch"}};
+/* Bàn đã in hoá đơn mà không đổi món thì giữ đúng mức phụ thu trên tờ đã in (tờ in trước khi có phụ thu: không cộng), in lại mới tính mức của ngày. */
+function surchargeOf(its,t,net,fresh){
+  const p=t&&t.pay, same=!fresh&&p&&p.ids&&p.ids.length===its.length&&its.every(i=>p.ids.includes(i.id));
+  const r=same?(p.calc&&p.calc.sur)||null:SURCHARGE[bizKey()]; if(!r||!(r.pct>0)) return null;
+  const tips=its.filter(i=>i.cat==="Ủng hộ ca sĩ").reduce((a,i)=>a+i.price*i.qty,0), amt=Math.floor(Math.max(0,net-tips)*r.pct/100/1000)*1000;
+  return amt>0?{pct:r.pct,name:r.name,amt}:null;
+}
+const surLabel=x=>x.name+" "+x.pct+"%";
+function billCalc(its,t,fresh){
   const promos=computePromos(its), pa=promos.reduce((x,y)=>x+y.amount,0), s=sumItems(its), d=t&&t.disc||null;
   const manual=Math.max(0,Math.min(s-pa, itemDisc(its,d&&d.ip)+((d&&d.amt)||0)));
-  return {s, promos, promoAmt:pa, manual, pts:0, ptsAmt:0, total:Math.max(0,s-pa-manual), ch:its};
+  const net=Math.max(0,s-pa-manual), sur=surchargeOf(its,t,net,fresh);
+  return {s, promos, promoAmt:pa, manual, pts:0, ptsAmt:0, sur, total:net+(sur?sur.amt:0), ch:its};
 }
 async function requestBill(t){
   const its=unbilled(t.id); if(!its.length) return;
-  const c=billCalc(its,S.tables[t.id]||t), ref=t.pay&&t.pay.total===c.total&&t.pay.ids.length===its.length&&its.every(i=>t.pay.ids.includes(i.id))?t.pay.ref:newRef();
-  const pay={ref,total:c.total,ids:its.map(i=>i.id),at:Date.now(),by:me.name,calc:{s:c.s,promos:c.promos,promoAmt:c.promoAmt,manual:c.manual}};
+  const c=billCalc(its,S.tables[t.id]||t,true), ref=t.pay&&t.pay.total===c.total&&t.pay.ids.length===its.length&&its.every(i=>t.pay.ids.includes(i.id))?t.pay.ref:newRef();
+  const pay={ref,total:c.total,ids:its.map(i=>i.id),at:Date.now(),by:me.name,calc:{s:c.s,promos:c.promos,promoAmt:c.promoAmt,manual:c.manual,sur:c.sur}};
   await quiet(put("tables",t.id,{...S.tables[t.id],pay}));
   const old=S.prints[ref]; await quiet(put("prints",ref,{ref,tableId:t.id,tableLabel:t.label,total:c.total,at:old?.at||Date.now(),lastAt:Date.now(),count:(old?.count||0)+1,by:old?.by||me.name,lastBy:me.name,billId:old?.billId||null,day:bizKey()}));
-  printReceipt({code:billCode(),tableLabel:t.label,lines:its.map(i=>({name:i.name,opt:optLabel(i.opts),qty:i.qty,price:i.price})),subtotal:c.s,promos:c.promos,manualDiscount:c.manual,discount:c.promoAmt+c.manual,total:c.total,paidAt:Date.now(),by:me.name,payDesc:"Ban "+t.label+" "+ref},true);
+  printReceipt({code:billCode(),tableLabel:t.label,lines:its.map(i=>({name:i.name,opt:optLabel(i.opts),qty:i.qty,price:i.price})),subtotal:c.s,promos:c.promos,manualDiscount:c.manual,discount:c.promoAmt+c.manual,surcharge:c.sur,total:c.total,paidAt:Date.now(),by:me.name,payDesc:"Ban "+t.label+" "+ref},true);
 }
 async function cashReceived(t){
   if(!can("pay")||!t.pay) return;
@@ -1451,6 +1463,7 @@ function billRow(b){
   const dz=[...(b.promos||[]).map(p=>["Khuyến mãi: "+p.name,p.amount]), ...(b.manualDiscount?[["Giảm giá",b.manualDiscount]]:[]), ...(b.pointsAmt?[["Đổi "+b.pointsUsed+" điểm",b.pointsAmt]]:[])];
   if(!dz.length && b.discount) dz.push(["Giảm giá",b.discount]);
   dz.forEach(([n,a])=>{ const r=el("div","ln small"); r.append(el("span",null,n), el("span","money","−"+money(a))); ls.append(r); });
+  if(b.surcharge){ const r=el("div","ln small"); r.append(el("span",null,surLabel(b.surcharge)), el("span","money","+"+money(b.surcharge.amt))); ls.append(r); }
   if(b.void) ls.append(el("div","small danger","Huỷ bởi "+b.voidBy+(b.voidReason?": "+b.voidReason:"")));
   const acts=el("div","row"); acts.style.marginTop="6px";
   acts.append(btn("In hoá đơn","",()=>printReceipt(b,false)));
@@ -1498,11 +1511,11 @@ async function loadReport(){
 }
 function aggregate(D){
   const days=[]; for(let d=new Date(D.a); d<D.b; d.setDate(d.getDate()+1)) days.push(dayKey(d));
-  const A={rev:0,count:0,disc:0,cogs:0,promo:0,tips:0,exp:D.exps.reduce((s,e)=>s+e.amount,0),voidCount:0,voidAmt:0,itemVoids:D.voids.length,itemVoidAmt:D.voids.reduce((s,x)=>s+x.price*x.qty,0),
+  const A={sur:0,rev:0,count:0,disc:0,cogs:0,promo:0,tips:0,exp:D.exps.reduce((s,e)=>s+e.amount,0),voidCount:0,voidAmt:0,itemVoids:D.voids.length,itemVoidAmt:D.voids.reduce((s,x)=>s+x.price*x.qty,0),
     byDay:Object.fromEntries(days.map(d=>[d,0])), byHour:Array(24).fill(0), byMethod:{cash:0,transfer:0,card:0}, items:{}, cats:{}, staff:{}, partial:false};
   D.bills.forEach(b=>{
     if(b.void){ A.voidCount++; A.voidAmt+=b.total; return; }
-    A.rev+=b.total; A.count++; A.disc+=b.discount||0; A.cogs+=b.cogs||0; A.promo+=b.promoDiscount||0;
+    A.rev+=b.total; A.sur+=b.surcharge?b.surcharge.amt:0; A.count++; A.disc+=b.discount||0; A.cogs+=b.cogs||0; A.promo+=b.promoDiscount||0;
     if(b.day in A.byDay) A.byDay[b.day]+=b.total;
     A.byHour[b.hour ?? new Date(b.paidAt).getHours()]+=b.total;
     A.byMethod[b.method]=(A.byMethod[b.method]||0)+b.total;
@@ -1753,7 +1766,7 @@ function renderReport(v){
   { const c=el("section","card"); c.append(el("h2",null,"Theo thu ngân"), hbars(Object.entries(A.staff).sort((a,b)=>b[1].rev-a[1].rev).map(([n,x])=>[n,x.rev,x.count+" HĐ"]), money)); cards.append(c); }
   { const c=el("section","card"); c.append(el("h2",null,"Huỷ và chi"));
     const lst=el("div","stack"); lst.style.gap="4px";
-    [["Hoá đơn bị huỷ",A.voidCount+" HĐ · "+money(A.voidAmt)],["Món bị huỷ",A.itemVoids+" món · "+money(A.itemVoidAmt)],["Phiếu chi",D.exps.length+" phiếu · "+money(A.exp)]].forEach(([a,b])=>{ const r=el("div","ln"); r.append(el("span",null,a), el("span","money",b)); lst.append(r); });
+    [["Hoá đơn bị huỷ",A.voidCount+" HĐ · "+money(A.voidAmt)],["Món bị huỷ",A.itemVoids+" món · "+money(A.itemVoidAmt)],["Phiếu chi",D.exps.length+" phiếu · "+money(A.exp)], ...(A.sur?[["Phụ thu ngày lễ (đã gồm trong doanh thu)",money(A.sur)]]:[])].forEach(([a,b])=>{ const r=el("div","ln"); r.append(el("span",null,a), el("span","money",b)); lst.append(r); });
     c.append(lst);
     { const bc={}; D.exps.forEach(x=>{ const k=x.cat||"Chưa phân loại"; bc[k]=(bc[k]||0)+x.amount; }); if(D.exps.length) c.append(el("div","label","Chi theo loại"), hbars(Object.entries(bc).sort((a,b)=>b[1]-a[1]), money)); }
     if(D.voids.length){ const d=el("details","more"); d.append(el("summary",null,"Xem món bị huỷ")); D.voids.sort((a,b)=>b.at-a.at).slice(0,50).forEach(x=>d.append(el("div","small",new Date(x.at).toLocaleString("vi-VN")+" · bàn "+x.tableLabel+" · "+x.qty+"× "+x.name+" · "+x.by+(x.reason?" · "+x.reason:"")))); c.append(d); }
@@ -1774,8 +1787,8 @@ function renderReport(v){
 }
 function csv(rows){ return "﻿"+rows.map(r=>r.map(x=>{ const s=String(x??""); return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(",")).join("\r\n"); }
 function exportCsv(D){
-  const rows=[["Ngày","Giờ","Số HĐ","Bàn","Thu ngân","Hình thức","Món","Nhóm","SL","Đơn giá","Thành tiền","Giảm giá HĐ","Tổng HĐ","Trạng thái"]];
-  D.bills.sort((a,b)=>a.paidAt-b.paidAt).forEach(b=>b.lines.forEach((l,i)=>rows.push([b.day,hm(b.paidAt),b.code,b.tableLabel,b.by,METHODS[b.method],l.name+(l.opt?" ("+l.opt+")":""),l.cat,l.qty,l.price,l.qty*l.price,i?"":b.discount||0,i?"":b.total,b.void?"Đã huỷ":"Hợp lệ"])));
+  const rows=[["Ngày","Giờ","Số HĐ","Bàn","Thu ngân","Hình thức","Món","Nhóm","SL","Đơn giá","Thành tiền","Giảm giá HĐ","Tổng HĐ","Trạng thái","Phụ thu lễ"]];
+  D.bills.sort((a,b)=>a.paidAt-b.paidAt).forEach(b=>b.lines.forEach((l,i)=>rows.push([b.day,hm(b.paidAt),b.code,b.tableLabel,b.by,METHODS[b.method],l.name+(l.opt?" ("+l.opt+")":""),l.cat,l.qty,l.price,l.qty*l.price,i?"":b.discount||0,i?"":b.total,b.void?"Đã huỷ":"Hợp lệ",i?"":b.surcharge?b.surcharge.amt:0])));
   D.exps.forEach(e=>rows.push([e.day,hm(e.at),"","",e.by,"Phiếu chi",e.note,"",1,-e.amount,-e.amount,"","","Chi"]));
   (D.freeExps||[]).forEach(e=>rows.push([e.day,hm(e.at),"","",e.by,"Phiếu chi",e.note+" (không tốn tiền két, "+money(e.amount)+")","",1,0,0,"","","Chi không tính"]));
   saveFile("bao-cao-"+dayKey(D.a)+"-den-"+dayKey(new Date(+D.b-864e5))+".csv", csv(rows), "Đã xuất file, mở bằng Excel hoặc Google Sheets");
@@ -1967,6 +1980,7 @@ function refreshOrderSheet(){
         cur.append(dr2); }
     });
     const ubx=unbilled(t.id), owe=Math.max(0,sumItems(ubx)-itemDisc(ubx,(t.disc||{}).ip)), tot=el("div","tot"); tot.append(el("span",null, owe?"Chưa thanh toán":"Đã thanh toán đủ"), el("span","money",money(owe))); cur.append(tot);
+    { const bc=ubx.length?billCalc(ubx,S.tables[t.id]||t):null; if(bc&&bc.sur) cur.append(el("div","small",surLabel(bc.sur)+": +"+money(bc.sur.amt)+" · khách trả "+money(bc.total))); }
   }
   orderExtras(t);
   const acts=$("#oActs"); acts.innerHTML="";
@@ -2103,7 +2117,7 @@ async function checkout(t, its, c, method, given, cust){
     const bill={code:billCode(d), tableLabel:t.label, guests:t.guests||null,
       lines:its.map(i=>({name:i.name,opt:optLabel(i.opts),qty:i.qty,price:i.price,cat:i.cat||"",menuId:i.menuId||""})),
       subtotal:c.s, promos:c.promos, promoDiscount:c.promoAmt, manualDiscount:c.manual, pointsUsed:c.pts, pointsAmt:c.ptsAmt,
-      discount:c.promoAmt+c.manual+c.ptsAmt, total:c.total, method, given:given||null, cogs, use,
+      discount:c.promoAmt+c.manual+c.ptsAmt, surcharge:c.sur||null, total:c.total, method, given:given||null, cogs, use,
       customer: cust?{phone:cust.phone,name:cust.name||""}:null, pointsEarned:earned,
       printRef:t.pay?.ref||null, paidAt:now, day:bizKey(d), hour:d.getHours(), by:me.name, byId:me.id, shiftId:sh?sh.id:null, void:false};
     const id=billIdOf(its);
@@ -2209,6 +2223,7 @@ ${b.customer?`<div>Khách: ${esc(b.customer.name||"")} ${esc(ph)}</div>`:""}
 <div class="hr"></div><table>${rows}</table><div class="hr"></div>
 <table><tr><td>Tạm tính</td><td class="r">${money(b.subtotal)}</td></tr>
 ${disc.map(([n,a])=>`<tr><td>${esc(n)}</td><td class="r">-${money(a)}</td></tr>`).join("")}
+${b.surcharge?`<tr><td>${esc(surLabel(b.surcharge))}</td><td class="r">+${money(b.surcharge.amt)}</td></tr>`:""}
 <tr class="big"><td>TỔNG CỘNG</td><td class="r">${money(b.total)}</td></tr>
 ${draft?"":`<tr><td>${esc(METHODS[b.method])}</td><td class="r">${b.given?money(b.given):""}</td></tr>${b.given&&b.given>=b.total?`<tr><td>Tiền thối</td><td class="r">${money(b.given-b.total)}</td></tr>`:""}`}
 ${!draft&&b.pointsEarned?`<tr><td>Điểm tích luỹ</td><td class="r">+${b.pointsEarned}</td></tr>`:""}</table>
@@ -2542,7 +2557,8 @@ function openCheckout(t){
     const promoAmt=Math.min(s,promos.reduce((a,p)=>a+p.amount,0)), manual=Math.min(s-promoAmt,itemDisc(ch,ip)+num(di.value)), after=s-promoAmt-manual;
     const maxPts=cust&&!cust.isNew&&loyValue()>0 ? Math.min(cust.points||0, Math.floor(after/loyValue())) : 0;
     const pts=Math.min(ptsUse,maxPts), ptsAmt=pts*loyValue();
-    return {ch,s,all,promos,promoAmt,manual,pts,ptsAmt,total:Math.max(0,after-ptsAmt)};
+    const net=Math.max(0,after-ptsAmt), sur=surchargeOf(ch,S.tables[t.id]||t,net);
+    return {ch,s,all,promos,promoAmt,manual,pts,ptsAmt,sur,total:net+(sur?sur.amt:0)};
   }
   let lastQr="";
   function upd(){
@@ -2552,6 +2568,7 @@ function openCheckout(t){
     promoBox.innerHTML="";
     if(!can("discount") && c.manual>0) promoBox.append(el("div","note","Quản lý đã giảm giá: −"+money(c.manual)));
     c.all.forEach(p=>{ const r=el("label","chk"); const cb=el("input"); cb.type="checkbox"; cb.id="pm-"+p.id; cb.checked=!off.has(p.id); cb.onchange=()=>{ cb.checked?off.delete(p.id):off.add(p.id); upd(); }; r.append(cb, el("span",null,"Khuyến mãi: "+p.name), el("span","money","−"+money(p.amount))); promoBox.append(r); });
+    if(c.sur){ const r=el("div","tot"); r.append(el("span",null,surLabel(c.sur)), el("span","money","+"+money(c.sur.amt))); promoBox.append(r); }
     const show=todayShow(); const need=show?.minSpend && t.guests ? show.minSpend*t.guests : 0;
     minNote.hidden=!(need && c.s<need); if(!minNote.hidden) minNote.textContent="Đêm nhạc gọi tối thiểu "+money(show.minSpend)+"/khách: bàn "+t.guests+" khách cần "+money(need)+", đang "+money(c.s)+".";
     ptsInfo.textContent = c.pts ? "−"+money(c.ptsAmt) : "1 điểm = "+money(loyValue());
