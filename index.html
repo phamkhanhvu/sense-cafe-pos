@@ -2134,6 +2134,36 @@ async function checkout(t, its, c, method, given, cust){
     return {...bill, id};
   } finally { paying.delete(t.id); }
 }
+/* Chèn một lần (yêu cầu ngày 02/01/2027): bàn 2, 2 phiếu nước Cacao nóng, 21:49, đã chuyển khoản. 270.000đ + phụ thu 5% = 283.000đ.
+   Gắn với khoản 283.000đ về lúc 22:02 không có mã bàn, nếu khoản đó chưa gắn bill nào. Bỏ đoạn này được sau ngày 05/01/2027. */
+let add0102=null;
+function addBill0102(){
+  if(add0102||local||!canWrite||!me||!db||!window.__claim2||Date.now()>Date.parse("2027-01-06T00:00:00+07:00")) return;
+  const again=ms=>setTimeout(()=>{ add0102=null; addBill0102(); }, ms);
+  add0102=(async()=>{
+    try{
+      const ID="bu_20270102_ban2", DONE="fix_"+ID, T=x=>Date.parse("2027-01-02T"+x+"+07:00"), at=T("21:49:00"), key=n=>ascii(n).toLowerCase().trim();
+      if((await db.doc("claims/"+DONE).get()).exists) return;
+      const m=Object.values(S.menu).find(x=>ticketKey(x.name)==="nuoc"); if(!m||!itemGroups(m).length){ again(3000); return; }
+      const ch=itemGroups(m).flatMap(g=>g.choices||[]), asO=c=>({name:c.name,price:c.price||0,...(c.s?{s:c.s,a:c.a||0}:{})});
+      const ca=ch.filter(c=>key(c.name).startsWith("cacao")), drink=ca.find(c=>key(c.name).includes("nong"))||ca.find(c=>!/da|lanh/.test(key(c.name).replace("cacao","")))||ca[0], hot=drink&&key(drink.name).includes("nong")?null:ch.find(c=>key(c.name)==="nong");
+      const opts=[drink?asO(drink):{name:"Cacao",price:0}, ...(drink&&key(drink.name).includes("nong")?[]:[hot?asO(hot):{name:"Nóng",price:0}])];
+      if(!await window.__claim2(DONE+"_run_"+Math.floor(Date.now()/120000))){ again(130000); return; }
+      const near=await fetchRange("bills","paidAt",T("21:30:00"),T("23:59:00"));
+      if(near.some(b=>!b.void&&b.id!==ID&&fpKey(b.tableLabel)==="2"&&b.total===283000)){ await window.__claim2(DONE); toast("Bàn 2 đã có sẵn hoá đơn 283.000đ, không chèn thêm."); return; }
+      const it={name:m.name,menuId:m.id,cat:m.cat||"",price:135000,qty:2,opts}, use=useOf([it]), sub=270000, amt=13000;
+      const shs=(await fetchRange("shifts","openedAt",T("05:00:00"),T("21:49:00"))).sort((a,b)=>b.openedAt-a.openedAt), sh=shs.find(x=>!x.closedAt||x.closedAt>=at)||null;
+      const bill={code:billCode(new Date(at)),tableLabel:"2",guests:null,lines:[{name:m.name,opt:optLabel(opts),qty:2,price:135000,cat:m.cat||"",menuId:m.id}],subtotal:sub,promos:[],promoDiscount:0,manualDiscount:0,pointsUsed:0,pointsAmt:0,discount:0,
+        surcharge:{pct:5,name:"Phụ thu Tết Dương lịch",amt},total:sub+amt,method:"transfer",given:null,cogs:Math.round(cogsOf(use)),use,customer:null,pointsEarned:0,printRef:null,paidAt:at,day:"2027-01-02",hour:21,by:"Dream",byId:"",shiftId:sh?sh.id:null,void:false,added:"Chèn bù theo yêu cầu của quản lý"};
+      if(!(await db.doc("bills/"+ID).get()).exists) await put("bills",ID,bill);
+      if(await window.__claim2(DONE+"_kho")) await applyStock(use,-1);
+      if(sh&&sh.closedAt&&await window.__claim2(DONE+"_ca")){ const g=(await db.doc("shifts/"+sh.id).get()).data(); await put("shifts",sh.id,{...g,transferSales:(g.transferSales||0)+bill.total,billCount:(g.billCount||0)+1}); }
+      const tx=(await fetchRange("bank_tx","at",T("21:45:00"),T("22:10:00"))).filter(x=>!x.billId&&x.amount===bill.total);
+      if(tx.length===1&&await window.__claim2("tx_"+tx[0].id)) await put("bank_tx",tx[0].id,{...tx[0],billId:ID,claimedAt:Date.now()});
+      await window.__claim2(DONE); render(); toast("Đã chèn bàn 2 lúc 21:49: 283.000đ, chuyển khoản"+(tx.length===1?" (đã gắn khoản tiền về)":""));
+    }catch(e){ again(130000); }
+  })();
+}
 /* Sửa một lần (yêu cầu ngày 26/12/2026): lúc 21:31 bàn 3+ bị ghi 5 hoá đơn tiền mặt cho một lần thu 540.000đ.
    Giữ 1 hoá đơn 540.000đ; các hoá đơn còn lại được đánh dấu huỷ như nút "Huỷ hoá đơn" (hoàn kho, hoàn điểm, không xoá hẳn);
    nếu ca đã đóng thì trừ phần ghi trùng khỏi số tiền mặt và số hoá đơn đã chốt của ca.
@@ -3406,7 +3436,7 @@ if(tvOn) document.body.classList.add("tv"), $("#btnTv").textContent="Thoát TV";
   db.collection("promos").onSnapshot(s=>{ S.promos=toMap(s); render(); }, onErr);
   db.collection("bank_tx").where("at",">=",Date.now()-2*864e5).onSnapshot(s=>{ S.bank=toMap(s); autoSettle(); if(sheetKind==="checkout"&&payUpd) payUpd(); else if(view==="caidat") render(); }, ()=>{});
   db.doc("config/sepay").onSnapshot(s=>{ S.sepay=s.exists?s.data():{}; if(view==="caidat") render(); }, ()=>{});
-  db.collection("stock").onSnapshot(s=>{ S.stock=toMap(s); render(); fixDup1226(); }, onErr);
+  db.collection("stock").onSnapshot(s=>{ S.stock=toMap(s); render(); fixDup1226(); addBill0102(); }, onErr);
   db.collection("artists").onSnapshot(s=>{ S.artists=toMap(s); render(); }, ()=>{});
   db.collection("timesheets").where("out","==",null).onSnapshot(s=>{ S.timesheets=toMap(s); render(); }, onErr);
   db.collection("menu").onSnapshot(s=>{ S.menu=toMap(s); if(!S.menu.ly_be) S.menu.ly_be={id:"ly_be",cat:"Phiếu nước",name:"Ly bể",price:45000,station:"none",available:true,sort:90,recipe:[],optGroups:[]}; render(); if(sheetKind==="order") renderPick(); seedMenu(); runMenu1224(); }, onErr);
